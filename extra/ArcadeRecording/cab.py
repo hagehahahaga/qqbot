@@ -6,9 +6,44 @@ from .tables import ARCADES_CABS_TABLE
 
 
 class Cab:
+    registered_features = []
+
     def __init__(self, arcade_hash: bytes, name: str):
         self.arcade_hash = arcade_hash
         self.name = name
+
+    @classmethod
+    def register_feature(cls, name, t: Optional[type] = None):
+        assert name not in cls.registered_features, f"注册失败! 特性 {name} 已存在."
+        @cached_property
+        def feature(self: Cab):
+            result = ARCADES_CABS_TABLE.get(
+                'where hash = %s and name = %s',
+                (self.arcade_hash, self.name),
+                name
+            )[0]
+
+            if not t is None:
+                result = t(result)
+
+            return result
+
+        @feature.setter
+        def feature(self: Cab, value):
+            if not (t is None or isinstance(value, t)):
+                value = t(value)
+
+            ARCADES_CABS_TABLE.set(
+                'where hash = %s and name = %s',
+                (self.arcade_hash, self.name),
+                **{name: value}
+            )
+
+        feature.__set_name__(cls, name)
+        setattr(cls, name, feature)
+        cls.registered_features.append(name)
+        return feature
+
 
     @property
     def exists(self) -> bool:
@@ -31,74 +66,6 @@ class Cab:
         )
 
     @cached_property
-    def slot(self) -> int:
-        return ARCADES_CABS_TABLE.get(
-            'where hash = %s and name = %s',
-            (self.arcade_hash, self.name),
-            'slot'
-        )[0]
-
-    @slot.setter
-    def slot(self, value: int):
-        ARCADES_CABS_TABLE.set(
-            'where hash = %s and name = %s',
-            (self.arcade_hash, self.name),
-            slot=value
-        )
-
-    @cached_property
-    def tracks(self) -> int:
-        return ARCADES_CABS_TABLE.get(
-            'where hash = %s and name = %s',
-            (self.arcade_hash, self.name),
-            'tracks'
-        )[0]
-
-    @tracks.setter
-    def tracks(self, value: int):
-        ARCADES_CABS_TABLE.set(
-            'where hash = %s and name = %s',
-            (self.arcade_hash, self.name),
-            tracks=value
-        )
-
-    @cached_property
-    def must_pickup(self) -> bool:
-        return bool(
-            ARCADES_CABS_TABLE.get(
-                'where hash = %s and name = %s',
-                (self.arcade_hash, self.name),
-                'must_pickup'
-            )[0]
-        )
-
-    @must_pickup.setter
-    def must_pickup(self, value: bool):
-        ARCADES_CABS_TABLE.set(
-            'where hash = %s and name = %s',
-            (self.arcade_hash, self.name),
-            must_pickup=value
-        )
-
-    @cached_property
-    def pickup_bonus(self) -> bool:
-        return bool(
-            ARCADES_CABS_TABLE.get(
-                'where hash = %s and name = %s',
-                (self.arcade_hash, self.name),
-                'pickup_bonus'
-            )[0]
-        )
-
-    @pickup_bonus.setter
-    def pickup_bonus(self, value: bool):
-        ARCADES_CABS_TABLE.set(
-            'where hash = %s and name = %s',
-            (self.arcade_hash, self.name),
-            pickup_bonus=value
-        )
-
-    @cached_property
     def num(self) -> Optional[int]:
         return ARCADES_CABS_TABLE.get(
             'where hash = %s and name = %s',
@@ -113,3 +80,12 @@ class Cab:
             (self.arcade_hash, self.name),
             num=value
         )
+
+
+for feature, t in {
+    'slot': int,
+    'tracks': int,
+    'must_pickup': bool,
+    'pickup_bonus': bool
+}.items():
+    Cab.register_feature(feature, t)
