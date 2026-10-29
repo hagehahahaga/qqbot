@@ -1,35 +1,15 @@
 import datetime
-from typing import Callable, Any, Literal, overload, ClassVar, Protocol, Optional
+from typing import Callable, Any, Literal, overload, ClassVar, Optional
 
 from abstract.apis.table import Table
+from abstract.bases.cached_property import cached_property
 
 
-class Registerable(Protocol):
-    """可注册为类属性的对象：必须拥有 __name__ 并实现描述符协议。"""
-    __name__: str
-    def __get__(self, instance: Any, owner: type | None = None) -> Any: ...
-
-
-class User:
-    role: Literal["member", "admin", "owner", "operator"]
-    """
-    用户角色:
-    - member: 普通成员
-    - admin: 群管理员
-    - owner: 群主
-    - operator: Bot操作员（最高权限）
-    """
-
-    init_tables: ClassVar[list[Table]]
-    registered_options: list[str]
+class Target:
     id: int
     name: str
-
-    @overload
-    def __init__(self, data: dict) -> None: ...
-
-    @overload
-    def __init__(self, id: int | str) -> None: ...
+    option_table: Table
+    registered_options: list[str] = []
 
     def __str__(self) -> str: ...
 
@@ -40,10 +20,29 @@ class User:
     def __hash__(self) -> int: ...
 
     @classmethod
-    def register_attr[T: Registerable](cls, func: T) -> T: ...
+    def register_attr[T](cls, func: T) -> T: ...
 
     @classmethod
-    def register_option(cls, option_name: str) -> property: ...
+    def register_option(cls, option_name: str) -> cached_property: ...
+
+
+class User(Target):
+    role: Literal["member", "admin", "owner", "operator"]
+    """
+    用户角色:
+    - member: 普通成员
+    - admin: 群管理员
+    - owner: 群主
+    - operator: Bot操作员（最高权限）
+    """
+
+    init_tables: ClassVar[list[Table]]
+
+    @overload
+    def __init__(self, data: dict) -> None: ...
+
+    @overload
+    def __init__(self, id: int | str) -> None: ...
 
     @property
     def points(self) -> int: ...
@@ -83,30 +82,13 @@ class User:
     def game_blacklist(self, value: set[User]) -> None: ...
 
 
-class Group:
-    id: int
-    name: str
-    registered_options: list[str]
+class Group(Target):
     def __init__(self, id: int) -> None: ...
 
     @property
     def members(self) -> set[User]: ...
 
-    def __str__(self) -> str: ...
-
-    def __repr__(self) -> str: ...
-
-    def __eq__(self, value: object) -> bool: ...
-
-    def __hash__(self) -> int: ...
-
     def __contains__(self, value: User) -> bool: ...
-
-    @classmethod
-    def register_attr[T: Registerable](cls, func: T) -> T: ...
-
-    @classmethod
-    def register_option(cls, option_name: str) -> property: ...
 
     @property
     def trusted(self) -> bool: ...
@@ -114,25 +96,25 @@ class Group:
     @trusted.setter
     def trusted(self, value: bool): ...
 
-    @property
+    @cached_property
     def r18(self) -> bool: ...
 
     @r18.setter
     def r18(self, value: bool): ...
 
-    @property
+    @cached_property
     def recall_catch(self) -> bool: ...
 
     @recall_catch.setter
     def recall_catch(self, value: bool): ...
 
-    @property
+    @cached_property
     def city(self) -> Optional[str]: ...
 
     @city.setter
     def city(self, value: Optional[str]): ...
 
-    @property
+    @cached_property
     def night_disturb(self) -> bool: ...
 
     @night_disturb.setter

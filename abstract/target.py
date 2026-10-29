@@ -1,18 +1,63 @@
 import datetime
 from datetime import UTC
 
+from abstract.bases.cached_property import cached_property
 from abstract.bases.importer import dispatch, json, local_time
 from typing import Literal
 
 from abstract.bases.config import CONFIG
 from abstract.apis.frame_server import ONEBOT_SERVER
-from abstract.apis.table import USER_TABLE, GROUP_OPTION_TABLE, GAME_DATA_TABLE
+from abstract.apis.table import USER_TABLE, GROUP_OPTION_TABLE, GAME_DATA_TABLE, Table
 
 
-class User:
+class Target:
+    id: int
+    name: str
+    option_table: Table
+    registered_options: list[str]
+
+    def __str__(self) -> str:
+        return f'{self.name}({self.id})'
+
+    def __repr__(self) -> str:
+        return f'<{self.__class__.__name__} {self.name}(id: {self.id})> at {hex(id(self))}'
+
+    def __eq__(self, value: object) -> bool:
+        return isinstance(value, self.__class__) and self.id == value.id
+
+    def __hash__(self) -> int:
+        return hash(f'{self.__class__.__name__}{self.id}')
+
+    @classmethod
+    def register_attr[T](cls, func: T) -> T:
+        assert not hasattr(cls, func.__name__), f"注册失败! 方法 {func.__name__} 已存在."
+        setattr(cls, func.__name__, func)
+        return func
+
+    @classmethod
+    def register_option(cls, option_name: str) -> cached_property:
+        assert cls.option_table.have_key(option_name), f'The table {cls.option_table.name} has no column {option_name}. Have you forgot to init.sql?'
+        @cached_property
+        def option(self):
+            return cls.option_table.get('where id = %s', self.id, option_name)[0]
+
+        @option.setter
+        def option(self, value):
+            cls.option_table.set(
+                'where id = %s',
+                self.id,
+                **{option_name: value}
+            )
+        option.__set_name__(cls, option_name)
+        cls.registered_options.append(option_name)
+        return cls.register_attr(option)  # type: ignore[arg-type]
+
+
+class User(Target):
     # 构造 User 时需确保已存在记录的数据表, 缺失则自动补一行
     init_tables = [USER_TABLE, GAME_DATA_TABLE]
-    registered_options: list[str] = []
+    option_table = USER_TABLE
+    registered_options = []
 
     @dispatch
     def __init__(self, data: dict):
@@ -30,44 +75,6 @@ class User:
     @dispatch
     def __init__(self, id: int | str):
         self.__init__(ONEBOT_SERVER.get_stranger_info(id))
-
-    def __str__(self):
-        return f'{self.name}({self.id})'
-
-    def __repr__(self):
-        return f'<{self.__class__.__name__} {self.name}(user_id: {self.id})> at {hex(id(self))}'
-
-    def __eq__(self, value: object) -> bool:
-        return isinstance(value, self.__class__) and self.id == value.id
-
-    def __hash__(self) -> int:
-        return hash(self.id)
-
-    @classmethod
-    def register_attr(cls, func):
-        assert not hasattr(cls, func.__name__), f"注册失败! 方法 {func.__name__} 已存在"
-        setattr(cls, func.__name__, func)
-        return func
-
-    @classmethod
-    def register_option(cls, option_name: str) -> property:
-        assert USER_TABLE.have_key(option_name), f'The table {USER_TABLE.name} has no column {option_name}. Have you forgot to init.sql?'
-        @property
-        def option(self):
-            return USER_TABLE.get('where id = %s', self.id, option_name)[0]
-
-        @option.setter
-        def option(self, value):
-            USER_TABLE.set(
-                'where id = %s',
-                self.id,
-                **{option_name: value}
-            )
-
-        option.__name__ = option_name
-
-        cls.registered_options.append(option_name)
-        return cls.register_attr(option)  # type: ignore[arg-type]
 
     @property
     def points(self) -> int:
@@ -210,8 +217,9 @@ class User:
             black_list=json.dumps(value)
         )
 
-class Group:
-    registered_options: list[str] = []
+class Group(Target):
+    option_table = GROUP_OPTION_TABLE
+    registered_options = []
 
     def __init__(self, id: int):
         self.id = id
@@ -225,26 +233,8 @@ class Group:
             User(user_id) for user_id in ONEBOT_SERVER.get_group_member_list(self.id)
         )
 
-    def __str__(self):
-        return f'{self.name}({self.id})'
-
-    def __repr__(self):
-        return f'<{self.__class__.__name__} {self.name}(group_id: {self.id})> at {hex(id(self))}'
-
-    def __eq__(self, value: object) -> bool:
-        return isinstance(value, self.__class__) and self.id == value.id
-
-    def __hash__(self) -> int:
-        return hash(self.id)
-
     def __contains__(self, value: User) -> bool:
         return value in self.members
-
-    @classmethod
-    def register_attr(cls, func):
-        assert not hasattr(cls, func.__name__), f"注册失败! 方法 {func.__name__} 已存在."
-        setattr(cls, func.__name__, func)
-        return func
 
     @property
     def trusted(self):
@@ -257,24 +247,6 @@ class Group:
             self.id,
             trusted=value
         )
-
-    @classmethod
-    def register_option(cls, option_name: str) -> property:
-        assert GROUP_OPTION_TABLE.have_key(option_name), f'The table {GROUP_OPTION_TABLE.name} has no column {option_name}. Have you forgot to init.sql?'
-        @property
-        def option(self):
-            return GROUP_OPTION_TABLE.get('where id = %s', self.id, option_name)[0]
-
-        @option.setter
-        def option(self, value):
-            GROUP_OPTION_TABLE.set(
-                'where id = %s',
-                self.id,
-                **{option_name: value}
-            )
-        option.__name__ = option_name
-        cls.registered_options.append(option_name)
-        return cls.register_attr(option)  # type: ignore[arg-type]
 
 
 for option in ('r18', 'recall_catch', 'city', 'night_disturb'):

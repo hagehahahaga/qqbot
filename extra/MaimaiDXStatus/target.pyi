@@ -1,5 +1,8 @@
+from abstract.bases.cached_property import cached_property
+
+
 class Group:
-    @property
+    @cached_property
     def maimai_notice(self) -> bool: ...
 
     @maimai_notice.setter

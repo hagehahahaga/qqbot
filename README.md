@@ -294,8 +294,11 @@ group.auto_repeat = 0
 组件在自身目录放置 `target.pyi`，声明其注册到 `User` / `Group` 的成员，供类型检查使用：
 
 ```python
+from abstract.bases.cached_property import cached_property
+
+
 class Group:
-    @property
+    @cached_property
     def auto_repeat(self) -> bool: ...
 
     @auto_repeat.setter
