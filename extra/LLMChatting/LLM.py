@@ -150,7 +150,7 @@ class LLM:
 LOG.INF('Loading LLM modules...')
 CHAT_AGENTS = {
     name: LLM(
-        openai.OpenAI(base_url=CONFIG.commands_configs.chat_ai.base_url, api_key=CONFIG.commands_configs.chat_ai.api_key),
+        openai.OpenAI(base_url=str(CONFIG.commands_configs.chat_ai.base_url), api_key=CONFIG.commands_configs.chat_ai.api_key),
         AI_MESSAGES_TABLE,
         name,
         **CONFIG.commands_configs.chat_ai.characters[name].model_dump()

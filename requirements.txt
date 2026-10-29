@@ -15,4 +15,4 @@ coredumpy
 persistedstate
 pydantic-string-url
 websockets
-pydantic
+pydantic>=2.13.5

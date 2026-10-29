@@ -1,9 +1,7 @@
 {
   "frame_server_config": {
-    "mode": "",
-    "host": "",
-    "port": 0,
-    "token": ""
+    "mode": "ws",
+    "url": "ws://127.0.0.1:3001/?access_token="
   },
   "sql_config": {
     "host": "",
@@ -28,23 +26,12 @@
       "default_tags": "tag=萝莉|少女&tag=白丝|黑丝"
     },
     "pic_searching": {
-      "ascii2d_proxy": ""
+      "ascii2d_proxy": null
     },
     "chat_ai": {
       "api_key": "",
-      "base_url": "",
-      "characters": {
-        "": {
-          "vision": false,
-          "r18": false,
-          "prompts": [
-            {
-              "role": "system",
-              "content": ""
-            }
-          ]
-        }
-      }
+      "base_url": null,
+      "characters": {}
     }
   },
   "log_level": "INF",

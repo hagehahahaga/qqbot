@@ -1,7 +1,7 @@
-from pydantic import BaseModel, ConfigDict, model_validator, Field, FilePath, IPvAnyAddress, computed_field
-from typing import Optional, Literal, Annotated
-
-from pydantic_string_url import HttpUrl
+from pydantic import BaseModel, ConfigDict, model_validator, Field, FilePath
+from pydantic import AnyHttpUrl, AnyWebsocketUrl, HttpUrl
+from pydantic.networks import IPv4Address
+from typing import Optional, Literal, Annotated, TypeAlias
 
 from .importer import json, pathlib
 
@@ -26,48 +26,45 @@ class BaseConfig(ConfiguredBaseModel):
         return cls.model_validate(data)
 
 
-class _Config(BaseConfig):
-    class _FrameServerConfig(BaseModel):
-        mode: Literal['ws', 'http']
-        host: IPvAnyAddress
-        port: Annotated[int, Field(gt=0, lt=65536)]
+class Config(BaseConfig):
+    class FrameServerConfigWS(ConfiguredBaseModel):
+        mode: Literal['ws']
+        url: AnyWebsocketUrl
+
+    class FrameServerConfigHttp(ConfiguredBaseModel):
+        mode: Literal['http']
+        url: AnyHttpUrl
+        port: Annotated[int, Field(gt=1024, lt=65536)]
         token: str
 
-    class _SqlConfig(ConfiguredBaseModel):
+    class FrameServerConfigHybrid(ConfiguredBaseModel):
+        mode: Literal['hybrid']
+        host: Annotated[IPv4Address, Field(strict=False)]
+        server_port: Annotated[int, Field(gt=0, lt=65536)]
+        token: str
+
+    class SqlConfig(ConfiguredBaseModel):
         host: str
         user: str
         password: str
         database: str
 
-    class _BotConfig(ConfiguredBaseModel):
+    class BotConfig(ConfiguredBaseModel):
         available_ids: list[int] = Field(min_length=1)
         must_at: bool = False
         command_prefixes: Optional[list[str]] = Field(default=None, min_length=1)
         operators: list[int] = Field(min_length=1)
 
-    class _CommandsConfig(ConfiguredBaseModel):
-        class _RandomPic(ConfiguredBaseModel):
+    class CommandsConfig(ConfiguredBaseModel):
+        class RandomPic(ConfiguredBaseModel):
             default_tags: str = 'tag=萝莉|少女&tag=白丝|黑丝'
 
-        class _PicSearching(ConfiguredBaseModel):
+        class PicSearching(ConfiguredBaseModel):
             ascii2d_proxy: Optional[HttpUrl] = None
 
-        class _ChatAIConfig(ConfiguredBaseModel):
-            class _Character(ConfiguredBaseModel):
-                class _Prompt(ConfiguredBaseModel):
-                    role: Literal['system', 'assistant']
-                    content: str
-
-                vision: bool = False
-                r18: bool = False
-                prompts: list[_Prompt]
-
-            api_key: Optional[str] = None
-            base_url: Optional[HttpUrl] = None
-            characters: dict[str, _Character] = Field(default_factory=dict)
-
+        class ChatAIConfig(ConfiguredBaseModel):
             @model_validator(mode='after')
-            def check_ai_config_consistency(self) -> _Config._CommandsConfig._ChatAIConfig:
+            def check_ai_config_consistency(self) -> Config.CommandsConfig.ChatAIConfig:
                 # 判断各字段是否“有效”
                 has_api_key = bool(self.api_key)  # 非空字符串
                 has_base_url = self.base_url is not None
@@ -81,17 +78,36 @@ class _Config(BaseConfig):
                     )
                 return self
 
-        chat_ai: _ChatAIConfig = Field(default_factory=_ChatAIConfig)
-        random_pic: _RandomPic = Field(default_factory=_RandomPic)
-        pic_searching: _PicSearching = Field(default_factory=_PicSearching)
+            class Character(ConfiguredBaseModel):
+                class Prompt(ConfiguredBaseModel):
+                    role: Literal['system', 'assistant']
+                    content: str
 
-    frame_server_config: _FrameServerConfig
-    sql_config: _SqlConfig
-    bot_config: _BotConfig
-    commands_configs: _CommandsConfig = Field(default_factory=_CommandsConfig)
+                vision: bool = False
+                r18: bool = False
+                prompts: list[Prompt]
+
+            api_key: Optional[str] = None
+            base_url: Optional[HttpUrl] = None
+            characters: dict[str, Character] = Field(default_factory=dict)
+
+        chat_ai: ChatAIConfig = Field(default_factory=ChatAIConfig)
+        random_pic: RandomPic = Field(default_factory=RandomPic)
+        pic_searching: PicSearching = Field(default_factory=PicSearching)
+
+    frame_server_config: FrameServerConfig
+    sql_config: SqlConfig
+    bot_config: BotConfig
+    commands_configs: CommandsConfig = Field(default_factory=CommandsConfig)
     log_level: Literal['DEB', 'INF', 'WAR', 'ERR'] = 'INF'
-    zh_font_path: FilePath = Field(default='C:/Windows/Fonts/msyh.ttc', strict=False)
+    zh_font_path: FilePath = Field(default=pathlib.Path('C:/Windows/Fonts/msyh.ttc'), strict=False)
     proxies: Optional[dict[str, HttpUrl]] = None
 
 
-CONFIG = _Config.load('./config.json')
+FrameServerConfig: TypeAlias = Annotated[
+    Config.FrameServerConfigWS | Config.FrameServerConfigHttp | Config.FrameServerConfigHybrid,
+    Field(discriminator='mode')
+]
+
+
+CONFIG = Config.load('./config.json')
