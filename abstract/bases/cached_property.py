@@ -6,10 +6,11 @@ class cached_property(property):
 
     def __set_name__(self, owner: type, name: str) -> None:
         self._name = name
+        super().__set_name__(owner, name)
 
     def depends(self, prop: cached_property) -> cached_property:
         if not isinstance(prop, cached_property):
-            raise TypeError('depends 只能用于 CachedProperty')
+            raise TypeError('depends 只能用于 abstract.bases.cached_property.cached_property')
         prop._dependents.append(self)
         return prop
 
@@ -42,12 +43,13 @@ class cached_property(property):
         return result
 
     def __set__(self, obj, value):
+        fset = self.fset
         if obj is None:
             raise AttributeError(f"can't set attribute '{self._name}'")
-        if self.fset is None:
+        if fset is None:
             raise AttributeError(f"can't set attribute '{self._name}'")
-        self.fset(obj, value)       # 先执行用户逻辑（可读旧缓存）
-        self._invalidate(obj)       # 成功后级联清缓存
+        self._invalidate(obj)
+        fset(obj, value)
 
     def __delete__(self, obj):
         if obj is None:
@@ -57,13 +59,13 @@ class cached_property(property):
         self._invalidate(obj)
 
     # ---- 保持 setter/deleter 返回 CachedProperty ----
-    def setter(self, fset):
+    def setter(self, fset) -> cached_property:
         return self._clone(fset=fset)
 
-    def deleter(self, fdel):
+    def deleter(self, fdel) -> cached_property:
         return self._clone(fdel=fdel)
 
-    def _clone(self, fget=None, fset=None, fdel=None) -> 'cached_property':
+    def _clone(self, fget=None, fset=None, fdel=None) -> cached_property:
         new = type(self)(
             fget if fget is not None else self.fget,
             fset if fset is not None else self.fset,
