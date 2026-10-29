@@ -180,5 +180,6 @@ def arcade_group_manage(message: GroupMessage, session: Session, args):
             cab.__setattr__(feature, value)
         case _:
             message.reply_text(f'匹配 {args} 失败, 检查输入.')
+            return
 
     message.reply_text('操作成功.')
