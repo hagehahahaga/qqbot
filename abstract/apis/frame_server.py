@@ -1,12 +1,7 @@
-from typing import Literal
-
-from pydantic import IPvAnyAddress
-
-from abstract.apis.receiver import WSMessageReceiver
 from abstract.apis.ws_manager import WSManager
 from abstract.bases.importer import abc, requests, dispatch, base64, time, threading
 from abstract.bases.exceptions import *
-from abstract.bases.config import CONFIG
+from abstract.bases.config import CONFIG, Config, FrameServerConfig
 from abstract.bases.log import LOG
 
 
@@ -206,20 +201,23 @@ class OneBotHttpServer(BaseOneBotServer):
     该类提供了与 OneBot HTTP 服务器交互的基本方法，包括获取登录信息、发送消息、获取用户和群组信息等。
     详情查看 https://docs.go-cqhttp.org/api
 
-    :param host: 主机地址，格式为 "http://<ip>:<port>" 或 "https://<ip>:<port>"
-    :type host: str
+    :param url: 主机地址，格式为 "http://<ip>:<port>" 或 "https://<ip>:<port>"
+    :type url: str
+
+    :param token: 访问 token，作为请求的 Authorization 头
+    :type token: str
 
     :raises SendFailure: 发送消息失败时抛出
     """
-    def __init__(self, host: IPvAnyAddress, port: int, token: str, **_):
-        self._url = f'http://{host}:{port}'
+    def __init__(self, url: str, token: str):
+        self._url = url
         self._headers = {"Authorization": token}
         while True:
             try:
                 self.login_id = self.get_login_info()['user_id']
             except (requests.ConnectionError, KeyError):
                 LOG.WAR('Frame server connection failed, retrying...')
-                time.sleep(1)
+                time.sleep(5)
                 continue
             break
 
@@ -382,8 +380,8 @@ class OneBotHttpServer(BaseOneBotServer):
 
 
 class OneBotWebsocketServer(BaseOneBotServer, WSManager):
-    def __init__(self, host: IPvAnyAddress, port: int, token: str, **_):
-        WSManager.__init__(self, f'ws://{host}:{port}/?access_token={token}')
+    def __init__(self, url: str):
+        WSManager.__init__(self, url)
         threading.Thread(target=self._receive_loop, daemon=True).start()
         self.login_id = self.get_login_info()['user_id']
     
@@ -518,16 +516,19 @@ class OneBotWebsocketServer(BaseOneBotServer, WSManager):
 
 
 class OneBotServer:
-    def __new__(cls, mode: Literal['ws', 'http'], *args, **kwargs):
-        match mode:
-            case 'ws':
-                return OneBotWebsocketServer(*args, **kwargs)
-            case 'http':
-                return OneBotHttpServer(*args, **kwargs)
-            case others:
-                raise ValueError(f'The mode {others} is not supported.')
+    def __new__(cls, config: FrameServerConfig):
+        if isinstance(config, Config.FrameServerConfigWS):
+            return OneBotWebsocketServer(url=str(config.url))
+
+        if isinstance(config, Config.FrameServerConfigHttp):
+            return OneBotHttpServer(url=str(config.url), token=config.token)
+
+        if isinstance(config, Config.FrameServerConfigHybrid):
+            return OneBotHttpServer(url=f'http://{config.host}:{config.server_port}', token=config.token)
+
+        raise ValueError(f'Unsupported config type {type(config)}')
 
 
 LOG.INF('Loading Frame Server API...')
-ONEBOT_SERVER = OneBotServer(**CONFIG.frame_server_config.model_dump())
+ONEBOT_SERVER = OneBotServer(CONFIG.frame_server_config)
 LOG.INF(f'Frame Server API loaded on mode {CONFIG.frame_server_config.mode}')

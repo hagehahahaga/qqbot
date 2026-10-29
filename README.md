@@ -513,9 +513,9 @@ LOG.ERR('错误日志')
 | `COMMAND_GROUP` | `CommandGroup` | 命令组，用于注册命令 |
 | `GAME_MANAGER` | `GameManager` | 游戏管理器，用于注册游戏 |
 | `SESSION_MANAGER` | `SessionManager` | 会话管理器 |
-| `ONEBOT_SERVER` | `BaseOneBotServer` | OneBot 服务器（HTTP/WS 双模式） |
+| `ONEBOT_SERVER` | `BaseOneBotServer` | OneBot 服务器（WS / HTTP / 混合三种模式） |
 | `BOT_USER` | `User` | 机器人自身用户对象 |
-| `MESSAGE_RECEIVER` | `MessageReceiver` | 消息接收器，接收 OneBot 上报并回调注册的 router |
+| `MESSAGE_RECEIVER` | `BaseReceiver` | 消息接收器实例（WS 或 HTTP 实现），接收 OneBot 上报并回调注册的 router |
 | `USER_TABLE` | `Table` | 用户数据表 |
 | `GROUP_OPTION_TABLE` | `Table` | 群组选项表 |
 
