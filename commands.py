@@ -187,15 +187,10 @@ def option(message: MESSAGE, session: Session, args):
         case [key, value]:
             if key in ('trusted', ):
                 assert message.sender.role == 'operator', '本项仅operator可修改. 你在装你妈呢我就不明白了.'
-                message.target.trusted = value
-                return
-            assert key in Group.registered_options, f'{key}好像不是已有的设置?'
+            else:
+                assert key in Group.registered_options, f'{key}好像不是已有的设置?'
             try:
-                GROUP_OPTION_TABLE.set(
-                    'where id = %s',
-                    message.target.id,
-                    **{key: value}
-                )
+                setattr(message.target, key, value)
             except Exception as error:
                 match error:
                     case pymysql.OperationalError(args=(1054, _)):
@@ -234,11 +229,7 @@ def option_private(message: MESSAGE, session: Session, args):
         case [key, value]:
             assert key in User.registered_options, f'{key}好像不是已有的设置?'
             try:
-                USER_TABLE.set(
-                    'where id = %s',
-                    message.sender.id,
-                    **{key: value}
-                )
+                setattr(message.sender, key, value)
             except Exception as error:
                 match error:
                     case pymysql.OperationalError(args=(3819, _)):
