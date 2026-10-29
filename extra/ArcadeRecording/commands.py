@@ -1,5 +1,5 @@
 from abstract.bot import BOT, help
-from abstract.command import COMMAND_GROUP, group_only
+from abstract.command import COMMAND_GROUP, group_only, authorize
 from abstract.message import MESSAGE, GroupMessage, TextPart, NodePart
 from abstract.session import Session
 from abstract.target import User
@@ -11,8 +11,6 @@ from .cab import Cab
 
 @COMMAND_GROUP.register_command(('arcade', '机厅管理'), 1, '管理机厅')
 def arcade(message: MESSAGE, session: Session, args):
-    if isinstance(message, GroupMessage):
-        assert message.sender.role != 'member', '管理群聊机厅需要管理员及以上权限.'
     target = message.target if isinstance(message, GroupMessage) else message.sender
 
     match args:
@@ -107,6 +105,45 @@ def arcade_group(message: GroupMessage, session: Session, args):
                 )
             )
             return
+        case [name, 'cab']:
+            arcade = Arcade(message.target, name)
+            cabs = arcade.cabs
+            message.reply_text(
+                f'{arcade} 记录了以下机台:\n' +
+                '\n'.join(
+                    f'{cab.name}({cab.slot}个上机位)' for cab in cabs
+                )
+            )
+            return
+        case [name, 'cab', cabname, feature] if cabname not in ('add', 'remove'):
+            arcade = Arcade(message.target, name)
+            cab = Cab(arcade.hash, cabname)
+            assert cab.exists, f'未记录机台{cab.name}'
+            match feature:
+                case 'slot':
+                    message.reply_text(f'{arcade}的{cab.name}有{cab.slot}个上机位.')
+                case 'tracks':
+                    message.reply_text(f'{arcade}的{cab.name} 1pc {cab.tracks}tracks.')
+                case 'pickup_bonus':
+                    message.reply_text(f'机台{cab.name}的拼机加1track设置为{cab.pickup_bonus}.')
+                case 'must_pickup':
+                    message.reply_text(f'机台{cab.name}的必须拼机设置为{cab.must_pickup}.')
+                case _:
+                    message.reply_text(f'机台没有{feature}这种设置.')
+            return
+        case [name, 'hash']:
+            message.reply_text(Arcade(message.target, name).hash.hex())
+            return
+        case _:
+            if message.sender.role in ('admin', 'owner', 'operator'):
+                arcade_group_manage(message, session, args)
+                return
+            message.reply_text(f'匹配 {args} 失败, 检查输入.')
+
+
+@authorize('admin')
+def arcade_group_manage(message: GroupMessage, session: Session, args):
+    match args:
         case ['add', name]:
             message.target.add_arcade(name)
         case ['remove', name]:
@@ -118,68 +155,30 @@ def arcade_group(message: GroupMessage, session: Session, args):
             exception = set(subnames) - set(arcade.subnames)
             assert not exception, f'{" ".join(exception)} 不是 {arcade} 的别名.'
             arcade.subnames = tuple(set(arcade.subnames) - set(subnames))
-        case [name, 'cab']:
-            arcade = Arcade(message.target, name)
-            cabs = arcade.cabs
-            message.reply_text(
-                f'{arcade} 记录了以下机台:\n' +
-                '\n'.join(
-                    f'{cab.name}({cab.slot}个上机位)' for cab in cabs
-                )
-            )
-            return
         case [name, 'cab', 'add', cabname]:
             Cab(Arcade(message.target, name).hash, cabname).create()
         case [name, 'cab', 'remove', cabname]:
             Cab(Arcade(message.target, name).hash, cabname).remove()
-        case [name, 'cab', cabname, 'slot', num]:
-            assert num.isdecimal(), f'{num}好像不是一个数字?'
-            num = int(num)
-            assert num != 0, '机位数不能设置为棍母.'
-            assert num > 0, '负数个是机厅倒欠吗.'
-            assert num < 256, '根本没有这么多机位的机厅.'
-
+        case [name, 'cab', cabname, feature, value]:
             cab = Cab(Arcade(message.target, name).hash, cabname)
-            assert cab.exists, f'不存在机台{cab.name}'
-            cab.slot = num
-        case [name, 'cab', cabname, 'slot']:
-            arcade = Arcade(message.target, name)
-            cab = Cab(arcade.hash, cabname)
-            assert cab.exists, f'未记录机台{cab.name}'
-            message.reply_text(f'{arcade}的{cab.name}有{cab.slot}个上机位')
-            return
-        case [name, 'cab', cabname, 'pickupbonus', pickupbonus]:
-            assert pickupbonus in ('0', '1'), f'请填入0或1, 而不是{pickupbonus}'
-            pickupbonus = bool(int(pickupbonus))
-            arcade = Arcade(message.target, name)
-            cab = Cab(arcade.hash, cabname)
             assert cab.exists, f'未记录机台{cab.name}'
 
-            cab.pickup_bonus = pickupbonus
-        case [name, 'cab', cabname, 'pickupbonus']:
-            arcade = Arcade(message.target, name)
-            cab = Cab(arcade.hash, cabname)
-            assert cab.exists, f'未记录机台{cab.name}'
-            message.reply_text(f'机台{cab.name}的拼机加1track设置为{cab.pickup_bonus}')
-            return
-        case [name, 'cab', cabname, 'mustpickup', mustpickup]:
-            assert mustpickup in ('0', '1'), f'请填入0或1, 而不是{mustpickup}'
-            mustpickup = bool(int(mustpickup))
-            arcade = Arcade(message.target, name)
-            cab = Cab(arcade.hash, cabname)
-            assert cab.exists, f'未记录机台{cab.name}'
+            match feature:
+                case 'slot' | 'tracks':
+                    assert value.isdecimal(), f'{value}好像不是一个数字?'
+                    value = int(value)
+                    assert value != 0, f'{feature}不能设置为棍母.'
+                    assert value > 0, f'负数{feature}是机厅倒欠吗.'
+                    assert value < 256, f'根本没有这么多{feature}的机厅.'
+                case 'pickup_bonus' | 'must_pickup':
+                    assert value in ('0', '1'), f'请填入0或1, 而不是{value}'
+                    value = bool(int(value))
+                case _:
+                    message.reply_text(f'机台没有{feature}这种设置.')
+                    return
 
-            cab.must_pickup = mustpickup
-        case [name, 'cab', cabname, 'mustpickup']:
-            arcade = Arcade(message.target, name)
-            cab = Cab(arcade.hash, cabname)
-            assert cab.exists, f'未记录机台{cab.name}'
-            message.reply_text(f'机台{cab.name}的必须拼机设置为{cab.must_pickup}')
-            return
-        case [name, 'hash']:
-            message.reply_text(Arcade(message.target, name).hash.hex())
-            return
+            cab.__setattr__(feature, value)
         case _:
             message.reply_text(f'匹配 {args} 失败, 检查输入.')
-            return
+
     message.reply_text('操作成功.')
