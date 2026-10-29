@@ -95,7 +95,7 @@ def weather_command(message, session, args):
 - `@cost(points)`: 命令消耗用户点数。通过 `assert` 检查点数是否充足，不足时抛出 `AssertionError` 提示。执行成功后自动扣除点数并发送消耗通知。同时传递被装饰函数的返回值。
 - `@group_only`: 仅限群聊使用。通过 `assert` 检查消息类型，同时传递被装饰函数的返回值。
 - `@private_only`: 仅限私聊使用。
-- `@authorize(level)`: 需要指定权限等级。
+- `@authorize(level)`: 需要指定权限等级，`level` 取 `member` / `admin` / `owner` / `operator` 之一。
 - `@ask_for_wait`: 在执行前发送"别急"等待提示，执行完毕后自动删除该提示。同时传递被装饰函数的返回值。
 
 #### 1.5 命令函数签名

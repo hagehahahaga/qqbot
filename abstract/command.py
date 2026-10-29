@@ -1,5 +1,5 @@
-from abstract.bases.importer import Iterable, inspect, functools
-from typing import Optional
+from abstract.bases.importer import inspect, functools
+from typing import Literal
 
 import abstract
 from abstract.message import *
@@ -176,7 +176,7 @@ def private_only(func):
     return decorated
 
 
-def authorize(min_level: str):
+def authorize(min_level: Literal['member', 'admin', 'owner', 'operator']):
     level_list = ['member', 'admin', 'owner', 'operator']
 
     def decorator(func):
