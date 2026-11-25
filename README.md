@@ -533,7 +533,7 @@ LOG.ERR('错误日志')
 | `add(**kwargs)` | 按列名插入：`INSERT INTO t (列...) VALUES (...)`，未给出的列走表定义中的 `DEFAULT` / `NULL`（推荐，也不受列顺序影响） |
 | `delete(condition, param=())` | 按 `condition` 删除记录；`condition` 为空会被断言拦截，避免清空整表 |
 | `find_exists(**kwargs)` | 按列名检查是否存在：`find_exists(id=1)`、`find_exists(user_id=1, do='x')`；均为参数化查询 |
-| `__enter__ / __exit__` | 上下文管理器：进入时取表锁并 `ping(reconnect=True)`，正常退出提交、异常退出回滚，返回带 `table_name` 属性的 cursor |
+| `__enter__ / __exit__` | 上下文管理器：进入时取表锁并 `ping()`，连接已断开时自动重连；正常退出提交、异常退出回滚，返回带 `table_name` 属性的 cursor |
 
 ### 常用装饰器
 

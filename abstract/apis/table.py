@@ -20,11 +20,22 @@ class Table:
 
     def __enter__(self) -> Cursor:
         self.LOCK.acquire()
+        ready = False
         try:
-            self._con.ping(reconnect=True)
-        except Exception:
-            self.LOCK.release()
-            raise
+            try:
+                self._con.ping()
+            except pymysql.err.Error, OSError:
+                # 连接被服务端掐掉(超时/重启)时 ping() 会抛异常: 连接已关是
+                # InterfaceError, 服务端没了是 OperationalError(都属于 Error),
+                # 少数没被 pymysql 包住的套接字错误是 OSError。
+                # PyMySQL 2.x 起 ping(reconnect=True) 已废弃, 改为自己重建:
+                # connect() 复用的还是同一个 Connection 对象, 别的 Table 不用换引用。
+                LOG.WAR('MySQL 连接已断开, 正在重连...')
+                self._con.connect()
+            ready = True
+        finally:
+            if not ready:
+                self.LOCK.release()
         return self._cursor
 
     def __exit__(self, exc_type, exc_val, exc_tb):
