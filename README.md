@@ -426,7 +426,12 @@ def custom_group_method(self, param):
 
 ```json
 {
-  "weather": "获取天气信息\n用法: /天气 [城市] [模式]\n模式: now(实时), hourly(小时), daily(每日), today(今天), tomorrow(明天), minutely(分钟降水)"
+  "weather": [
+    "获取实时天气",
+    "用法: !天气 [城市名] [now/hourly/daily/today/tomorrow/minutely]",
+    "now: 当前天气 (文本), hourly: 未来24小时预报图, daily: 未来7天预报图",
+    "today/tomorrow: 今日/明日天气 (文本), minutely: 未来30分钟降水变化"
+  ]
 }
 ```
 
@@ -707,7 +712,10 @@ def morning_response(message: MESSAGE, session: Session):
 
 ```json
 {
-  "hello": "打招呼\n用法: /hello 或 /你好"
+  "hello": [
+    "打招呼",
+    "用法: /hello 或 /你好"
+  ]
 }
 ```
 

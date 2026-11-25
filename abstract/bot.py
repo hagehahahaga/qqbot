@@ -38,7 +38,7 @@ class Bot:
         self.must_at = must_at
         self.services: dict[str, Service] = {}
         self.triggers: list[tuple[Callable[[MESSAGE], bool], Callable]] = []
-        self.help_text: dict[str, str | list[str]] = {}
+        self.help_text: dict[str, list[str]] = {}
         self.id = ONEBOT_SERVER.login_id
         assert self.id in available_ids, 'It seems you have logged wrong account?'
         MESSAGE_RECEIVER.register_callback(self.router)
@@ -78,17 +78,9 @@ class Bot:
 
     def register_help_text(self, path: str):
         for key, value in json.loads(pathlib.Path(path).read_text(encoding='utf-8')).items():
-            if key not in self.help_text:
-                self.help_text[key] = value
-                continue
-
-            if isinstance(self.help_text[key], str):
-                self.help_text[key] = [self.help_text[key]]
-
-            if isinstance(value, str):
-                value = [value]
-
-            self.help_text[key].extend(value)
+            # 同一指令的帮助可能来自多个 help_text.json, 统一按"多行文本"累加
+            texts = [value] if isinstance(value, str) else value
+            self.help_text.setdefault(key, []).extend(texts)
 
     def router(self, data: dict):
         LOG.DEB(str(data))
@@ -259,15 +251,10 @@ def help(message: MESSAGE, session: Session, args):
 
     match args:
         case [command]:
-            if command in BOT.help_text:
-                help_content = BOT.help_text[command]
-                if isinstance(help_content, list):
-                    help_text = '\n' + '\n'.join(help_content)
-                else:
-                    help_text = help_content
-            else:
+            if command not in BOT.help_text:
                 message.reply_text('该项还没有文档.')
                 return
+            help_text = '\n' + '\n'.join(BOT.help_text[command])
         case []:
             help_text = '\n指令列表:\n' + '\n'.join(
                 map(
