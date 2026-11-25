@@ -1,5 +1,5 @@
 import json
-from typing import Literal
+from typing import Literal, overload
 
 from plum import dispatch
 
@@ -11,12 +11,12 @@ from .tables import ARCADES_BIND_TABLE
 
 
 class ArcadeBinding:
-    @dispatch
+    @overload
     def __init__(self, target: User | Group, arcade: Arcade):
         self.target = target
         self.arcade = arcade
 
-    @dispatch
+    @overload
     def __init__(self, target: User | Group, name: str):
         self.target = target
         result = ARCADES_BIND_TABLE.get(
@@ -26,6 +26,10 @@ class ArcadeBinding:
         )
         assert result, f'{target} 没有 {name} 这个绑定.'
         self.arcade = Arcade(result[0])
+
+    @dispatch
+    def __init__(self, *args, **kwargs):
+        ...
 
     def __str__(self) -> str:
         return  f'{self.target} -> {self.arcade}'

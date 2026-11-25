@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any, Optional, overload
 
 from pymysql.cursors import Cursor
 
@@ -114,15 +114,13 @@ class Table:
             (*attrs.values(), *param)
         )
 
-    @_with_lock
-    @dispatch
+    @overload
     def add(self, *args: Any):
         assert args, '空args 的 Insert 语句没有给出任何值'
         self._cursor.execute(f"INSERT INTO {self.name} VALUES ({','.join(['%s'] * len(args))})", args)
         return self
 
-    @_with_lock
-    @dispatch
+    @overload
     def add(self, **kwargs: Any):
         assert kwargs, '空kwargs 的 Insert 语句会插入一行全为默认值的记录'
         self._cursor.execute(
@@ -130,6 +128,11 @@ class Table:
             tuple(kwargs.values())
         )
         return self
+
+    @_with_lock
+    @dispatch
+    def add(self, *args, **kwargs):
+        ...
 
     @_with_lock
     def delete(self, condition: str, param: tuple[Any, ...] | Any = tuple()):

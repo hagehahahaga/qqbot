@@ -1,5 +1,5 @@
 from abstract.bases.importer import threading, sys, dispatch, itertools
-from typing import Optional, Any, Callable, Literal, Iterable
+from typing import Optional, Any, Callable, Literal, Iterable, overload
 from types import TracebackType
 
 from abstract.bases.exceptions import CommandCancel
@@ -99,7 +99,7 @@ class CustomThread(threading.Thread):
 
 
 class CustomThreadGroup:
-    @dispatch
+    @overload
     def __init__(self, threads: Iterable[CustomThread]):
         self._threads = list(threads)
         self._result = []
@@ -108,17 +108,19 @@ class CustomThreadGroup:
         self.status: Literal['IDLE', 'RUNNING', 'COMPLETED', 'CANCELLING', 'CANCELLED', 'ERROR'] = 'IDLE'
         self.complete_event = threading.Event()
 
-    @dispatch
-    def __init__(self, target: Callable, args: Optional[Iterable[tuple]] = (), kwargs: Optional[Iterable[dict]] = None):
-        if kwargs is None:
-            kwargs = {}
+    @overload
+    def __init__(self, target: Callable, args: Iterable[tuple] = (), kwargs: Iterable[dict] = ()):
         self.__init__(
             [
                 CustomThread(
-                    target=target, args=arg, kwargs=kwarg
+                    target=target, args=arg or (), kwargs=kwarg
                 ) for arg, kwarg in itertools.zip_longest(args, kwargs, fillvalue=None)
             ]
         )
+
+    @dispatch
+    def __init__(self, *args, **kwargs):
+        ...
     
     def start(self) -> None:
         """

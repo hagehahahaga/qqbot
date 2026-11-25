@@ -1,7 +1,7 @@
 import datetime
 import json
 from datetime import UTC
-from typing import Optional
+from typing import Optional, overload
 
 from plum import dispatch
 
@@ -14,7 +14,7 @@ from .cab import Cab
 
 
 class Arcade:
-    @dispatch
+    @overload
     def __init__(self, hash: bytes):
         self.hash = hash
 
@@ -28,7 +28,7 @@ class Arcade:
             for cab in self.cabs:
                 cab.num = None
 
-    @dispatch
+    @overload
     def __init__(self, group: Group, name: str):
         result = ARCADES_TABLE.get(
             'where group_id = %s and (json_contains(subnames, json_quote(%s)) or name = %s)',
@@ -37,6 +37,10 @@ class Arcade:
         )
         assert result, f'{group} 没有 {name} 这个机厅或别名.'
         self.__init__(result[0])
+
+    @dispatch
+    def __init__(self, *args, **kwargs):
+        ...
 
     def __eq__(self, value: object, /) -> bool:
         if not isinstance(value, Arcade):

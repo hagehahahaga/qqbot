@@ -1,3 +1,5 @@
+from typing import overload
+
 from abstract.apis.ws_manager import WSManager
 from abstract.bases.importer import abc, requests, dispatch, base64, time, threading
 from abstract.bases.exceptions import *
@@ -103,7 +105,7 @@ class BaseOneBotServer(abc.ABC):
     """
 
     @abc.abstractmethod
-    @dispatch
+    @overload
     def send_poke(self, user_id: int, group_id: int) -> None: ...
     """
     群内戳一戳
@@ -117,7 +119,7 @@ class BaseOneBotServer(abc.ABC):
     """
 
     @abc.abstractmethod
-    @dispatch
+    @overload
     def send_poke(self, user_id: int) -> None: ...
     """
     私聊戳一戳
