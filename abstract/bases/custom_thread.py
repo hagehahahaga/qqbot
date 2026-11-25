@@ -26,6 +26,11 @@ class CustomThread(threading.Thread):
             daemon=daemon,
             context=context
         )
+        # Thread 的 _target/_args/_kwargs 是标准库的私有实现细节(类型存根里没有),
+        # 自己存一份, run() 用自己这份
+        self._task: Optional[Callable] = target
+        self._task_args: tuple[Any, ...] = tuple(args)
+        self._task_kwargs: dict[str, Any] = dict(kwargs or {})
         self.status: Literal['IDLE', 'RUNNING', 'COMPLETED', 'CANCELLING', 'CANCELLED', 'ERROR'] = 'IDLE'
         self._result: Optional[Any] = None
         self._exception: Optional[BaseException] = None
@@ -79,7 +84,8 @@ class CustomThread(threading.Thread):
         original_trace = sys.gettrace()
         try:
             sys.settrace(self._trace)
-            self._result = self._target(*self._args, **self._kwargs)
+            if self._task is not None:
+                self._result = self._task(*self._task_args, **self._task_kwargs)
             self.status = 'COMPLETED'
         except CommandCancel as e:
             self._exception = e
