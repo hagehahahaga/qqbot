@@ -19,29 +19,37 @@ class _Predict(TypedDict):
 
 class WeatherCity:
     """
-    A class to fetch and manage weather information for a specified city using the WeatherAPI.
-    It provides methods to retrieve today's weather and current weather conditions.
+    A class to fetch and manage weather information for a specified city.
+
+    The new v1 weather endpoints only accept coordinates, so a city is identified by
+    the latitude/longitude returned from the geo lookup.
 
     Attributes:
         api (WeatherAPI): An instance of the WeatherAPI to interact with the weather service.
-        city_id (int): The unique identifier for the specified city.
+        city_name (str): The display name of the specified city.
+        lat (float): The latitude of the city, used by every v1 weather endpoint.
+        lon (float): The longitude of the city.
     Methods:
-        today_weather() -> dict: Fetches today's weather information including temperature, weather conditions, and UV index.
-        get_weather() -> dict: Fetches the current weather information including temperature, humidity, weather conditions, and rain status.
+        get_weather_now() -> dict: Fetches current weather (temperature, humidity, condition, rain flag).
+        get_weather_now_text() -> str: Formats the current weather as a message.
+        get_weather_day(delay=0) -> dict: Fetches the daily forecast (0 = today, 1 = tomorrow, ...).
+        get_weather_day_text(delay=0) -> str: Formats a daily forecast as a message.
+        get_weather_hourly() -> bytes: Renders the 24-hour forecast chart.
+        get_weather_daily() -> bytes: Renders the 7-day forecast chart.
+        get_minutely_rain_change() -> Optional[str]: Detects a precipitation change within 30 minutes.
     """
-    def __init__(self, city: str | int, api: WeatherAPI = WEATHER_API):
+    def __init__(self, city: str, api: WeatherAPI = WEATHER_API):
         self.api = api
         search_result = api.search_city(city)
-        self.city_id = search_result['location'][0]['id']
         self.city_name = search_result['location'][0]['name']
-        self.coo: tuple[float, float] = (
-            float(search_result['location'][0]['lon']), float(search_result['location'][0]['lat'])
-        )
+        # 新版 v1 接口只认经纬度, 城市 ID 不再参与天气查询
+        self.lat = float(search_result['location'][0]['lat'])
+        self.lon = float(search_result['location'][0]['lon'])
         # 上次通报的降水变化 (目标状态, 预报时间), SENTINEL 表示尚未通报过
         self.predicted = SENTINEL
         self.cache = {}
 
-    def flush_cache(self, function: Callable = None):
+    def flush_cache(self, function: Optional[Callable] = None):
         if function is None:
             self.cache = {}
             return self
@@ -54,48 +62,42 @@ class WeatherCity:
         # 返回原函数，因为它已经是绑定方法，会自动传入 self
         return function
 
-    def get_weather_day(self, delay = 0) -> dict[str, tuple[int, int] | tuple[str, str, bool] | tuple[int, str]]:
+    def get_weather_day(self, delay = 0) -> dict[str, tuple[int, int] | tuple[str, str, bool] | tuple[int, str, bool]]:
         """
-        Fetches today's weather information including temperature, weather conditions, and UV index.
+        Fetches the daily forecast for the given delay.
         {
         temp: (tuple): Minimum and maximum temperatures.
-        weather: (tuple): Weather conditions for day and night, and whether it is raining.
-        uv: (tuple): UV index and its description.
+        weather: (tuple): Day and night weather conditions, and whether it is raining.
+        uv: (tuple): UV index, its description, and whether it is strong (>= 7).
         }
 
-        :return: A dictionary containing today's weather details.
+        :param delay: Days after today (0 = today, 1 = tomorrow, 2 = the day after).
+        :return: A dictionary containing the daily weather details.
         """
         if self.cache.get(self.get_weather_day.__name__) is None:
             self.cache[self.get_weather_day.__name__] = {}
         if self.cache[self.get_weather_day.__name__].get(delay) is None:
-            response = self.api.get_weather_prediction(3, self.city_id)
-            max_temp = int(response['daily'][delay]['tempMax'])
-            min_temp = int(response['daily'][delay]['tempMin'])
-            weather_day = response['daily'][delay]['textDay']
-            weather_night = response['daily'][delay]['textNight']
-            uv = int(response['daily'][delay]['uvIndex'])
-
-            match uv:
-                case _ if uv in range(0, 3):
-                    uv_text = '最弱'
-                case _ if uv in range(3, 5):
-                    uv_text = '弱'
-                case _ if uv in range(5, 7):
-                    uv_text = '中等'
-                case _ if uv in range(7, 10):
-                    uv_text = '强'
-                case _:
-                    uv_text = '极强'
+            day = self.api.get_weather_prediction(3, self.lat, self.lon)['days'][delay]
+            max_temp = round(day['temperatureMax']['value'])
+            min_temp = round(day['temperatureMin']['value'])
+            weather_day = day['daytime']['condition']['text']
+            weather_night = day['nighttime']['condition']['text']
+            uv = round(day['uvIndexMax'])
 
             self.cache[self.get_weather_day.__name__][delay] = {
                 'temp': (min_temp, max_temp),
-                'weather': (weather_day, weather_night, '雨' in itertools.chain(*weather_day, *weather_night)),
-                'uv': (uv, uv_text, uv >= 7)
+                'weather': (
+                    weather_day,
+                    weather_night,
+                    self._is_rain(day['daytime']) or self._is_rain(day['nighttime'])
+                ),
+                'uv': (uv, self._get_uv_text(uv), uv >= 7)
             }
 
         return self.cache[self.get_weather_day.__name__][delay]
 
     def get_weather_day_text(self, delay = 0):
+        """Formats the daily forecast for the given delay as a message (0 = today, 1 = tomorrow, ...)."""
         if self.cache.get(self.get_weather_day_text.__name__) is None:
             self.cache[self.get_weather_day_text.__name__] = {}
         if self.cache[self.get_weather_day_text.__name__].get(delay) is None:
@@ -128,7 +130,7 @@ class WeatherCity:
         """
         Fetches the current weather information including temperature, humidity, weather conditions, and rain status.
         {
-        time: (tuple): Current time in a structured format.
+        time: (tuple): Data time in a structured format (converted to local time).
         temp: (tuple): Current temperature and feels like temperature.
         humidity: (tuple): Current humidity percentage.
         weather: (tuple): Current weather condition and whether it is raining.
@@ -137,18 +139,19 @@ class WeatherCity:
         :return: A dictionary containing current weather details.
         """
         if self.cache.get(self.get_weather_now.__name__) is None:
-            response = self.api.get_weather(self.city_id)
+            response = self.api.get_weather(self.lat, self.lon)
 
-            time_obs = datetime.datetime.fromisoformat(response['now']['obsTime']).timetuple()
-            temp = int(response['now']['temp'])
-            temp_feel = int(response['now']['feelsLike'])
-            weather = response['now']['text']
-            humidity = int(response['now']['humidity'])
+            # 新版接口默认返回 UTC 时间, 展示前转成本地时区
+            time_obs = self._local_datetime(response['validTime']).timetuple()
+            temp = round(response['temperature']['value'])
+            temp_feel = round(response['feelsLike']['value'])
+            weather = response['condition']['text']
+            humidity = round(response['humidity'] * 100)
 
             self.cache[self.get_weather_now.__name__] = {
                 'time': (time_obs,),
                 'temp': (temp, temp_feel),
-                'weather': (weather, '雨' in weather),
+                'weather': (weather, self._is_rain(response)),
                 'humidity': (humidity,)
             }
 
@@ -171,10 +174,28 @@ class WeatherCity:
         return self.cache[self.get_weather_now_text.__name__]
 
     @staticmethod
+    def _local_datetime(value: str) -> datetime.datetime:
+        """
+        解析新接口的 ISO 8601 时间(带 Z 或时区偏移), 统一转换为本地时区的 naive datetime.
+        v1 接口默认 localTime=false 返回 UTC, 直接当本地时间展示会差一个时区.
+        """
+        return datetime.datetime.fromisoformat(value).astimezone().replace(tzinfo=None)
+
+    @staticmethod
+    def _is_rain(period: dict) -> bool:
+        """
+        判断预报时段是否有降水(雨).
+        新版接口用 precipitation.type 代码描述降水类型, 天气文本作为补充判断.
+        """
+        if period.get('precipitation', {}).get('type') in ('rain', 'mixed', 'ice'):
+            return True
+        return '雨' in period.get('condition', {}).get('text', '')
+
+    @staticmethod
     def _parse_common_weather_data(raw_data: list, data_type: str) -> pandas.DataFrame:
         """
         通用天气数据解析函数（适配hourly/daily数据）
-        :param raw_data: 原始接口数据（hourly/daily列表）
+        :param raw_data: 原始接口数据（hours/days列表）
         :param data_type: 数据类型（'hourly'/'daily'）
         :return: 标准化DataFrame
         """
@@ -185,21 +206,28 @@ class WeatherCity:
         for item in raw_data:
             row = {}
             if data_type == 'hourly':
-                # 24小时数据解析（复用原有逻辑，供原接口调用）
-                row['time'] = datetime.datetime.fromisoformat(item['fxTime'].replace('+08:00', ''))
-                row['temp'] = float(item['temp'])
-                row['humidity'] = float(item['humidity'])
-                row['pop'] = float(item['pop'])
-                row['icon'] = int(item['icon'])
+                # 逐小时数据: 新版接口字段为嵌套对象, 湿度和降水概率是 0-1 的小数
+                row['time'] = WeatherCity._local_datetime(item['forecastTime'])
+                row['temp'] = float(item['temperature']['value'])
+                row['humidity'] = float(item['humidity']) * 100
+                row['pop'] = float(item['precipitation']['probability']) * 100
+                row['icon'] = int(item['condition']['code'])
             elif data_type == 'daily':
-                # 7天数据解析（新增逻辑）
-                row['date'] = datetime.datetime.strptime(item['fxDate'], '%Y-%m-%d')
-                row['temp_max'] = float(item['tempMax'])
-                row['temp_min'] = float(item['tempMin'])
-                row['humidity'] = float(item['humidity'])
-                row['precip'] = float(item['precip'])
-                row['uv_index'] = int(item['uvIndex']) if item['uvIndex'].strip() else 0
-                row['icon_day'] = int(item['iconDay'])
+                # 每日数据: 日期取预报开始时间(本地时区)的零点, 湿度取白天/夜间的平均值
+                row['date'] = WeatherCity._local_datetime(item['forecastStartTime']).replace(
+                    hour=0, minute=0, second=0, microsecond=0
+                )
+                row['temp_max'] = float(item['temperatureMax']['value'])
+                row['temp_min'] = float(item['temperatureMin']['value'])
+                row['humidity'] = (
+                        (float(item['daytime']['humidity']) + float(item['nighttime']['humidity'])) / 2 * 100
+                )
+                row['precip'] = (
+                        float(item['daytime']['precipitation']['amount']['value']) +
+                        float(item['nighttime']['precipitation']['amount']['value'])
+                )
+                row['uv_index'] = round(float(item['uvIndexMax']))
+                row['icon_day'] = int(item['daytime']['condition']['code'])
 
             data_list.append(row)
 
@@ -223,18 +251,21 @@ class WeatherCity:
     @staticmethod
     def _add_weather_icon(
             fig: matplotlib.pyplot.Figure,
-            ax: matplotlib.pyplot.Axes,
-            raw_x_pos: float,  # 原始数据点的x坐标（如时间/日期的数值）
-            xlim: tuple,  # 新增参数：x轴范围 (x_min, x_max)
-            icon_y_pos: float,  # 新增参数：图标y轴位置
+            raw_x_pos: float,  # 原始数据点的 x 坐标(matplotlib 日期数值)
+            xlim: tuple,  # 当前 x 轴范围 (x_min, x_max)
+            icon_y_pos: float,  # 图标在 figure 中的 y 位置
             icon_code: int,
             api
     ) -> None:
         """
-        新增参数说明：
-        - raw_x_pos：原始数据点的x坐标（如时间的数值化结果）
-        - xlim：x轴的范围 (x_min, x_max)，用于计算相对位置
-        - icon_y_pos：图标在y轴的固定位置
+        在图表上方叠加天气图标.
+
+        - fig: 目标 Figure
+        - raw_x_pos: 数据点的原始 x 坐标(matplotlib 日期数值)
+        - xlim: 当前 x 轴范围 (x_min, x_max), 用于换算图标的相对位置
+        - icon_y_pos: 图标在 figure 中的 y 位置
+        - icon_code: 和风天气图标代码
+        - api: 提供 get_icon() 的 WeatherAPI 实例
         """
         try:
             icon_bytes = api.get_icon(icon_code)
@@ -265,7 +296,7 @@ class WeatherCity:
             buffer,
             format='png',
             dpi=300,
-            bbox_inches='tight',  # 改回官方支持的'tight'模式
+            bbox_inches='tight',
             pad_inches=0.1
         )
         buffer.seek(0)
@@ -278,7 +309,7 @@ class WeatherCity:
         """生成7天天气预报图表（包含图标、温湿度、降水量、紫外线）"""
         if self.cache.get(self.get_weather_daily.__name__) is None:
             # 1. 数据获取与解析（调用通用解析函数）
-            raw_daily_data = self.api.get_weather_prediction(7, self.city_id, False)['daily']
+            raw_daily_data = self.api.get_weather_prediction(7, self.lat, self.lon)['days']
             data = self._parse_common_weather_data(raw_daily_data, data_type='daily')
 
             # 2. 处理紫外线文字描述（调用通用转换函数）
@@ -290,7 +321,7 @@ class WeatherCity:
 
             # 设置标题
             ax1.set_title(self.city_name, fontsize=14, pad=10)
-            fig.suptitle('未来24小时天气趋势', fontsize=16, y=0.98)
+            fig.suptitle('未来7天天气趋势', fontsize=16, y=0.98)
             ax1.set_xlabel('日期', fontsize=12, labelpad=10)
             ax1.xaxis.set_major_locator(matplotlib.dates.DayLocator(interval=1))
             ax1.xaxis.set_major_formatter(matplotlib.dates.DateFormatter('%d日'))
@@ -407,12 +438,11 @@ class WeatherCity:
             xlim = ax1.get_xlim()  # x轴范围 (x_min, x_max)
             icon_y_pos = 0.80  # 图标y轴位置（可根据图表调整）
 
-            # 使用真实日期作为x轴位置
+            # 使用真实日期作为x轴位置(需转成 matplotlib 的日期数值, 与 xlim 同量纲)
             for i, (date, icon_code) in enumerate(zip(data['date'], data['icon_day'])):
-                raw_x_pos = dates[i]  # 使用真实日期
+                raw_x_pos = matplotlib.dates.date2num(dates[i])  # 使用真实日期
                 self._add_weather_icon(
                     fig=fig,
-                    ax=ax1,
                     raw_x_pos=raw_x_pos,
                     xlim=xlim,
                     icon_y_pos=icon_y_pos,
@@ -438,10 +468,10 @@ class WeatherCity:
         return self.cache[self.get_weather_daily.__name__]
 
     def get_weather_hourly(self):
-        """生成包含温度、湿度、降水概率和天气图标的24小时折线图（降冗版）"""
+        """生成包含温度、湿度、降水概率和天气图标的24小时折线图"""
         if self.cache.get(self.get_weather_hourly.__name__) is None:
             # 1. 数据获取与解析（复用通用解析函数）
-            hourly_raw_data = self.api.get_weather_prediction(24, self.city_id, True)['hourly']
+            hourly_raw_data = self.api.get_weather_prediction(24, self.lat, self.lon, True)['hours']
             data = self._parse_common_weather_data(hourly_raw_data, data_type='hourly')
 
             # 2. 温度轴范围计算（保留原逻辑，适配小时级数据）
@@ -523,16 +553,15 @@ class WeatherCity:
             xlim = ax1.get_xlim()  # x轴范围 (x_min, x_max)
             icon_y_pos = 0.82  # 图标y轴位置（可根据图表调整）
 
-            # 2. 遍历数据，调用修改后的_add_weather_icon
+            # 2. 遍历数据，调用通用图标函数
             for i, (time, icon_code) in enumerate(zip(data['time'], data['icon'])):
-                # 原始x坐标（日期的索引，或日期的数值化结果）
-                raw_x_pos = matplotlib.dates.date2num(time)  # 7天预报用索引作为原始x坐标（更简单）
+                # 原始x坐标（时间的数值化结果）
+                raw_x_pos = matplotlib.dates.date2num(time)
 
                 # 传递所有必要参数
                 self._add_weather_icon(
                     fig=fig,
-                    ax=ax1,
-                    raw_x_pos=raw_x_pos,  # 原始x坐标（索引i）
+                    raw_x_pos=raw_x_pos,
                     xlim=xlim,  # 传递x轴范围
                     icon_y_pos=icon_y_pos,  # 传递y位置
                     icon_code=icon_code,
@@ -563,12 +592,12 @@ class WeatherCity:
         if self.cache.get(name, SENTINEL) is SENTINEL:
             # 先占位缓存: 无变化/无数据时同样写入 None, 避免同城多群重复请求接口
             self.cache[name] = None
-            # 获取分钟级预报数据
-            response = self.api.get_weather_prediction_minutely(self.coo)
+            # 获取分钟级预报数据(该接口仍要求 "经度,纬度" 顺序的坐标)
+            response = self.api.get_weather_prediction_minutely((self.lon, self.lat))
             translation = {'snow': '下雪', 'rain': '下雨'}
             
-            # 将当前时间转换为带时区的datetime对象（UTC）
-            now = datetime.datetime.now(datetime.timezone.utc)
+            # 预报时间带时区(+08:00), 用同样带时区的本地当前时间比较, 避免 8 小时错位
+            now = datetime.datetime.now().astimezone()
             # 计算30分钟后的时间
             future_time = now + datetime.timedelta(minutes=30)
             

@@ -2,9 +2,9 @@ class CityNotFound(Exception):
     """
     Exception raised when the specified city is not found.
     """
-    def __init__(self, city: str | int):
+    def __init__(self, city: str):
         """
-        :type city: str | int
+        :type city: str
         """
         self.city = city
 

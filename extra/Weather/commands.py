@@ -58,7 +58,7 @@ def weather(message: GroupMessage, session: Session, args):
             case 'tomorrow':
                 message.reply_text(
                     '\n' +
-                    weather_city.get_weather_tomorow_text()
+                    weather_city.get_weather_day_text(1)
                 )
             case 'minutely':
                 rain_change = weather_city.get_minutely_rain_change()

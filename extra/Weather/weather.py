@@ -1,4 +1,5 @@
 import abc, pathlib, cairosvg, io, requests
+
 from PIL import Image
 
 from abstract.bases.log import LOG
@@ -13,40 +14,47 @@ class WeatherAPI(abc.ABC):
         Initializes the QWeather client with the provided API key.
 
         :param api_key: Your QWeather API key.
+        :param api_host: Your QWeather API host (Console - Settings - API Host).
         """
         self.api_key = api_key
         self.api_host = api_host
+        # 和风天气固定直连, 不吃系统/环境里的代理: trust_env=False 让 requests
+        # 忽略 HTTP(S)_PROXY 等环境设置(以前是靠传 proxies={'http': None, ...})
+        self.session = requests.Session()
+        self.session.trust_env = False
 
     @abc.abstractmethod
-    def get_weather(self, location: str) -> dict:
+    def get_weather(self, lat: float, lon: float) -> dict:
         """
         Fetches the current weather data for a specific location.
 
-        :param location: The location ID or name.
+        :param lat: Latitude of the location.
+        :param lon: Longitude of the location.
 
         :return: A dictionary containing the current weather data.
         """
 
     @abc.abstractmethod
-    def get_weather_prediction(self, time: int, location: str, hourly: bool = False) -> dict:
+    def get_weather_prediction(self, time: int, lat: float, lon: float, hourly: bool = False) -> dict:
         """
         Fetches weather predictions for a specific location.
 
-        :param time: The number of days or hours for the forecast (3, 7, 10, 15, 30 for days; 24, 48, 72 for hours).
-        :param location: The location ID or name.
+        :param time: The number of days (1-10, default 7) or hours (1-240, default 24) to forecast.
+        :param lat: Latitude of the location.
+        :param lon: Longitude of the location.
         :param hourly: If True, fetches hourly predictions; otherwise, fetches daily predictions.
 
-        :return: A dictionary containing the weather predictions.
+        :return: A dictionary containing the weather predictions (`hours` or `days`).
         """
 
     @abc.abstractmethod
     def search_city(self, city_name: str) -> dict:
         """
-        Searches for a city by name and returns its location ID.
+        Searches for a city by name and returns its geo lookup result.
 
         :param city_name: The name of the city to search for.
 
-        :return: A dictionary containing the search results.
+        :return: A dictionary containing the search results (`location` list with id/name/lat/lon...).
         """
 
     @abc.abstractmethod
@@ -56,16 +64,16 @@ class WeatherAPI(abc.ABC):
 
         :param icon: The icon code representing the weather condition.
 
-        :return: The binary content of the icon image(SVG).
+        :return: The binary content of the icon image (PNG).
         """
 
     @abc.abstractmethod
     def get_weather_prediction_minutely(self, coo: tuple[float, float] | str) -> dict:
 
         """
-        Fetches the 5-minute interval weather predictions for a specific coordinates.
+        Fetches the 5-minute interval weather predictions for specific coordinates.
 
-        :param coo: The coordinates (latitude, longitude) or string of coordinates.
+        :param coo: Coordinates in (longitude, latitude) order, or a "lon,lat" string.
         :return: A dictionary containing the 5-minute interval weather predictions.
         """
 
@@ -73,38 +81,28 @@ class WeatherAPI(abc.ABC):
 class QWeatherAPI(WeatherAPI):
     """
     A class to interact with the QWeather API for weather data.
+
+    Weather queries use the v1 endpoints, which take coordinates instead of a city ID,
+    and authenticate with the `X-QW-Api-Key` header.
     """
 
-    def get_weather(self, location: str) -> dict:
-        if not location.isdigit():
-            location = self.search_city(location)['location'][0]['id']
-
-        url = f"{self.api_host}/v7/weather/now"
-        params = {
-            'key': self.api_key,
-            'location': location
+    def __init__(self, api_key: str, api_host: str = "https://devapi.qweather.com"):
+        super().__init__(api_key, api_host)
+        self.session.headers = {
+            'X-QW-Api-Key': api_key
         }
 
-        return requests.get(url, params=params).json()
+    def get_weather(self, lat: float, lon: float) -> dict:
+        url = f"{self.api_host}/weather/v1/current/{lat}/{lon}"
 
-    def get_weather_prediction(self, time: int, location: str, hourly: bool = False) -> dict:
-        if not location.isdigit():
-            location = self.search_city(location)['location'][0]['id']
+        return self.session.get(url).json()
 
-        url = f"{self.api_host}/v7/weather/{time}"
-        if hourly:
-            url += 'h'
-            assert time in (24, 48, 72)
-        else:
-            url += 'd'
-            assert time in (3, 7, 10, 15, 30)
+    def get_weather_prediction(self, time: int, lat: float, lon: float, hourly: bool = False) -> dict:
+        url = f"{self.api_host}/weather/v1/{'hourly' if hourly else 'daily'}/{lat}/{lon}"
 
-        params = {
-            'key': self.api_key,
-            'location': location
-        }
+        params = {'hours': time} if hourly else {'days': time}
 
-        return requests.get(url, params=params).json()
+        return self.session.get(url, params=params).json()
 
     def get_weather_prediction_minutely(self, coo: tuple[float, float] | str) -> dict:
         # 处理坐标，确保小数位数不超过两位
@@ -113,38 +111,36 @@ class QWeatherAPI(WeatherAPI):
         
         url = f"{self.api_host}/v7/minutely/5m"
         params = {
-            'key': self.api_key,
             'location': coo
         }
 
-        return requests.get(url, params=params).json()
+        return self.session.get(url, params=params).json()
 
     def search_city(self, city_name: str) -> dict:
         url = f"{self.api_host}/geo/v2/city/lookup"
         params = {
-            'key': self.api_key,
             'location': city_name
         }
 
-        result = requests.get(url, params=params).json()
+        result = self.session.get(url, params=params).json()
         if result.get('code') != '200':
             match result['error']['title'].upper():
-                case 'NOT FOUND':
+                case 'NO SUCH LOCATION':
                     raise CityNotFound(city_name)
                 case other:
-                    LOG.WAR('Unsupported error title: ', other)
+                    LOG.WAR(f'Unsupported error title: {other}')
                     raise Exception(f"Error searching city: {result['error']['title']}")
 
         return result
 
     def get_icon(self, icon: int) -> bytes:
         try:
-            # 1. 调用你的API获取SVG二进制数据（替换为实际API调用）
+            # 1. 读取本地天气图标包中的 SVG
             svg_bytes = (
                     pathlib.Path(__file__).parent / 'weather_icons' / f'{icon}.svg'
             ).read_bytes()
 
-            # 2. 转换SVG为PNG
+            # 2. 将 SVG 转换为 PNG
             png_bytes = cairosvg.svg2png(
                 bytestring=svg_bytes,
                 dpi=300,               # 保持高DPI
@@ -152,7 +148,6 @@ class QWeatherAPI(WeatherAPI):
                 output_height=200      # 像素高度（与宽度一致，避免拉伸）
             )
 
-            # 3. 转换为PIL图像
             return png_bytes
 
         except Exception as e:
