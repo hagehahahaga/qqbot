@@ -1,6 +1,7 @@
-from typing import Generator, Optional
+from math import ceil
+from typing import Generator, Optional, overload, Sequence
 
-from abstract.bases.importer import abc, base64, pathlib, requests, dispatch, Iterable, PIL, io, at_night
+from abstract.bases.importer import abc, base64, pathlib, requests, dispatch, PIL, io, at_night
 
 from abstract.bases.config import CONFIG
 from abstract.target import User, Group
@@ -99,7 +100,7 @@ class TextPart(BasePart):
 
 class ImagePart(BasePart):
     NAME = '图片消息'
-    def __init__(self, data: bytes = None, url: str = None):
+    def __init__(self, data: Optional[bytes] = None, url: Optional[str] = None):
         self.data = data
         self.url = url
         assert data or url, 'None has been entered.'
@@ -163,7 +164,7 @@ class TextImagePart(ImagePart):
 
         # 设置图片尺寸，添加边距
         margin = 20
-        img_width = max_width + 2 * margin
+        img_width = ceil(max_width + 2 * margin)
         img_height = len(text) * line_height + 2 * margin
 
         # 创建图片
@@ -204,7 +205,7 @@ class FacePart(BasePart):
 
 class NodePart(BasePart):
     NAME = '节点消息'
-    def __init__(self, sender: User, content: list['MESSAGE_PART']):
+    def __init__(self, sender: User, content: Sequence[MESSAGE_PART]):
         self.sender = sender
         self.content = content
 
@@ -224,12 +225,14 @@ class NodePart(BasePart):
         }
 
 
-MESSAGE_PART = RecordPart | ReplyPart | AtPart | TextPart | ImagePart | NodePart
+MESSAGE_PART = RecordPart | ReplyPart | AtPart | TextPart | ImagePart | FacePart | NodePart
 
 
 class BaseMessage(abc.ABC):
     send_api: classmethod
     target: User | Group
+    # 统一存成列表: 构造时可以传单个 part 或 part 序列, 存下来一直是 list
+    parts: list[MESSAGE_PART]
 
     def __init__(self, data):
         self.data = data
@@ -299,7 +302,7 @@ class BaseMessage(abc.ABC):
         return message
 
     @abc.abstractmethod
-    def reply(self, messages: list | MESSAGE_PART) -> MESSAGE | None: ...
+    def reply(self, messages: list | MESSAGE_PART) -> MESSAGE: ...
 
     def reply_text(self, text: str) -> MESSAGE:
         return self.reply(
@@ -308,7 +311,7 @@ class BaseMessage(abc.ABC):
             )
         )
 
-    def get_parts_by_type(self, part_type: type[MESSAGE_PART]) -> list[MESSAGE_PART]:
+    def get_parts_by_type[T: MESSAGE_PART](self, part_type: type[T]) -> list[T]:
         return list(
             filter(
                 lambda a: isinstance(a, part_type),
@@ -334,42 +337,42 @@ class BaseMessage(abc.ABC):
 class PrivateMessage(BaseMessage):
     send_api = ONEBOT_SERVER.send_private_msg
 
-    @dispatch
+    @overload
     def __init__(self, data: dict):
         super().__init__(data)
         self.target = BOT_USER
 
-    @dispatch
+    @overload
     def __init__(self, text: str | None, target: User):
         if text is None:
             text = 'None'
         self.__init__([TextPart(text)], target)
 
-    @dispatch
-    def __init__(self, messages: list[MESSAGE_PART] | MESSAGE_PART, target: User):
-        if isinstance(messages, MESSAGE_PART):
-            messages = [messages]
-        self.parts = messages
+    @overload
+    def __init__(self, messages: Sequence[MESSAGE_PART] | MESSAGE_PART, target: User):
+        self.parts = list(messages) if isinstance(messages, Sequence) else [messages]
         self.target = target
         self.sender = BOT_USER
 
     @dispatch
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+    @overload
     def reply(self, message: list[NodePart]) -> MESSAGE:
         return PrivateMessage(
             message,
             self.sender
         ).send()
 
-    @dispatch
+    @overload
     def reply(self, message: RecordPart) -> MESSAGE:
         return PrivateMessage(
             message, self.sender
         ).send()
 
-    @dispatch
-    def reply(self, messages: list | MESSAGE_PART) -> MESSAGE:
-        if not isinstance(messages, Iterable):
-            messages = [messages]
+    @overload
+    def reply(self, messages: list[MESSAGE_PART]) -> MESSAGE:
         return PrivateMessage(
             [
                 ReplyPart(
@@ -379,11 +382,15 @@ class PrivateMessage(BaseMessage):
             self.sender
         ).send()
 
-    @dispatch
+    @overload
     def reply(self, *messages: MESSAGE_PART):
         return self.reply(
             list(messages)
         )
+
+    @dispatch
+    def reply(self, *args, **kwargs):
+        ...
 
     def reply_text(self, text: str) -> MESSAGE:
         return super().reply_text(text.removeprefix('\n'))
@@ -392,39 +399,41 @@ class PrivateMessage(BaseMessage):
 class GroupMessage(BaseMessage):
     send_api = ONEBOT_SERVER.send_group_msg
 
-    @dispatch
+    @overload
     def __init__(self, data: dict):
         super().__init__(data)
         self.target: Group = Group(data['group_id'])
 
-    @dispatch
+    @overload
     def __init__(self, text: str | None, target: Group):
         if text is None:
             text = 'None'
         self.__init__([TextPart(text)], target)
 
-    @dispatch
-    def __init__(self, messages: list[MESSAGE_PART] | MESSAGE_PART, target: Group):
-        if isinstance(messages, MESSAGE_PART):
-            messages = [messages]
-        self.parts = messages
+    @overload
+    def __init__(self, messages: Sequence[MESSAGE_PART] | MESSAGE_PART, target: Group):
+        self.parts = list(messages) if isinstance(messages, Sequence) else [messages]
         self.target = target
         self.sender = BOT_USER
 
     @dispatch
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+    @overload
     def reply(self, message: list[NodePart]) -> MESSAGE:
         return GroupMessage(
             message,
             self.target
         ).send()
 
-    @dispatch
+    @overload
     def reply(self, message: RecordPart) -> MESSAGE:
         return GroupMessage(
             message, self.target
         ).send()
 
-    @dispatch
+    @overload
     def reply(self, messages: list[MESSAGE_PART]) -> MESSAGE:
         return GroupMessage(
             [
@@ -441,15 +450,19 @@ class GroupMessage(BaseMessage):
             self.target
         ).send()
 
-    @dispatch
+    @overload
     def reply(self, *messages: MESSAGE_PART):
         return self.reply(
             list(messages)
         )
 
+    @dispatch
+    def reply(self, *args, **kwargs):
+        ...
+
 
 class Message:
-    @dispatch
+    @overload
     def __new__(cls, data: dict):
         match data['message_type']:
             case 'private':
@@ -459,13 +472,17 @@ class Message:
             case others:
                 raise ValueError(f'Unknown message type {others}.')
 
-    @dispatch
+    @overload
     def __new__(cls, message: list | MESSAGE_PART, target: User | Group):
         match target:
             case User():
                 return PrivateMessage(message, target)
             case Group():
                 return GroupMessage(message, target)
+
+    @dispatch
+    def __new__(cls, *args, **kwargs):
+        ...
 
 
 MESSAGE = PrivateMessage | GroupMessage

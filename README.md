@@ -482,13 +482,15 @@ with USER_TABLE as cursor:
 使用 `abstract.message` 模块中的消息类发送消息：
 
 ```python
+import pathlib
+
 from abstract.message import GroupMessage, PrivateMessage, TextPart, ImagePart
 
 # 发送群消息
 GroupMessage(TextPart('文本内容'), Group(group_id)).send()
 
-# 发送图片
-GroupMessage(ImagePart(image_path), Group(group_id)).send()
+# 发送图片 (本地文件需先读成 bytes, 也可改用 ImagePart(url=...))
+GroupMessage(ImagePart(data=pathlib.Path(image_path).read_bytes()), Group(group_id)).send()
 
 # 发送私聊消息
 PrivateMessage(TextPart('私聊内容'), User(user_id)).send()
@@ -561,7 +563,7 @@ LOG.ERR('错误日志')
 - `sender`: 发送者（User 对象）
 - `target`: 接收目标（User 或 Group 对象）
 - `message_id`: 消息 ID
-- `parts`: 消息部件列表（`TextPart` / `ImagePart` / `AtPart` 等）
+- `parts`: 消息部件列表（`TextPart` / `ImagePart` / `AtPart` / `FacePart` 等；构造时传单个部件也会归一化为 list）
 - `reply_text(text)`: 回复文本消息
 - `reply(messages)`: 回复消息部件
 - `get_parts_by_type(part_type)`: 按类型筛选消息部件（取文本的规范做法：`message.get_parts_by_type(TextPart)[0].text`）
