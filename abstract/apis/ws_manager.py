@@ -1,8 +1,5 @@
-import json
-import queue
-import threading
-import time
-import uuid
+from abstract.bases.importer import json, queue, threading, time, uuid
+from pydantic import JsonValue
 from typing import Optional
 
 from websockets.sync.client import ClientConnection, connect
@@ -114,7 +111,7 @@ class WSManager:
     
     @_auto_retry
     @_ensure_connection
-    def send(self, action: str, params: Optional[dict[str, str | float| dict | list]] = None, *, echo: Optional[str] = None) -> dict:
+    def send(self, action: str, params: JsonValue = None, *, echo: Optional[str] = None) -> dict:
         if params is None:
             params = {}
         if echo is None:

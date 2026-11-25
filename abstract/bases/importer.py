@@ -41,6 +41,7 @@ import decimal
 import typing
 import importlib
 import coredumpy
+import uuid
 def local_time() -> datetime.datetime:
     return datetime.datetime.now().astimezone()
 SENTINEL = object()
