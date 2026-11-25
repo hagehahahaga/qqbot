@@ -79,7 +79,8 @@ def _execute_weather_task(
 
 @BOT.register_service('weather_predictor_hourly', 0, auto_restart=True)
 def weather_predictor_hourly():
-    # 每小时任务的差异化参数：目标时间、天气获取方法、消息类型
+    """每天 6:30 和 23:00 推送未来24小时预报图"""
+    # 目标时间：6:30 与 23:00
     now = datetime.datetime.now()
     target_times = [
         now.replace(hour=6, minute=30, second=0, microsecond=0),
@@ -99,7 +100,8 @@ def weather_predictor_hourly():
 
 @BOT.register_service('weather_predictor_daily', 0, auto_restart=True)
 def weather_predictor_daily():
-    # 每日任务的差异化参数：目标时间、天气获取方法、消息类型
+    """每天 23:00 推送明天（次日）的天气文本"""
+    # 目标时间：23:00
     now = datetime.datetime.now()
     target_times = [
         now.replace(hour=23, minute=0, second=0, microsecond=0)
@@ -119,7 +121,8 @@ def weather_predictor_daily():
 
 @BOT.register_service('weather_today', 0, auto_restart=True)
 def weather_today():
-    # 每日任务的差异化参数：目标时间、天气获取方法、消息类型
+    """每天 6:30 推送今日天气文本"""
+    # 目标时间：6:30
     now = datetime.datetime.now()
     target_times = [
         now.replace(hour=6, minute=30, second=0, microsecond=0)
@@ -138,15 +141,15 @@ def weather_today():
 
 @BOT.register_service('weather_predictor_weekly', 0, auto_restart=True)
 def weather_predictor_weekly():
-    """每周日12点执行一次，发送7天天气预报图表（修复负等待时间问题）"""
+    """每周日 12:00 推送未来7天预报图"""
     now = datetime.datetime.now()
 
-    # 计算下一个周日23:00:00
+    # 计算下一个周日 12:00
     days_until_sunday = (6 - now.weekday()) % 7  # 0=今天是周日，1=明天是周日，...，6=下周六
     next_sunday = now + datetime.timedelta(days=days_until_sunday)
     target_time = next_sunday.replace(hour=12, minute=0, second=0, microsecond=0)
 
-    # 关键修复：如果目标时间已过期（如周日23点后执行），则延后一周
+    # 如果目标时间已过（周日 12 点后），延后一周
     if target_time <= now:
         target_time += datetime.timedelta(days=7)
 
