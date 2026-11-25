@@ -1,5 +1,4 @@
 import fractions, threading, openai, requests, itertools, operator
-from abstract.bases.importer import dispatch
 
 from abstract.bases.config import CONFIG
 from abstract.bases.log import LOG
@@ -65,35 +64,24 @@ class LLM:
             )
         self.cost = 0
 
-    @dispatch
-    def say(self, text: str, role='user'):
-        data = {
-            'role': role,
-            'content': text
-        }
-        self.messages_table.add(None, self.name, role, text, 'text')
-        self.messages.append(
-            data
-        )
-
-    @dispatch
-    def say(self, content: list[dict], role='user'):
-        for part in content:
-            type = part['type']
-            match type:
-                case 'image_url':
-                    part = part['image_url']['url']
-                case 'text':
-                    part = part['text']
-            self.messages_table.add(None, self.name, role, part, type)
+    def say(self, content: list[dict] | str, role='user'):
+        if isinstance(content, list):
+            for part in content:
+                type = part['type']
+                match type:
+                    case 'image_url':
+                        part = part['image_url']['url']
+                    case 'text':
+                        part = part['text']
+                self.messages_table.add(None, self.name, role, part, type)
+        else:
+            self.messages_table.add(None, self.name, role, content, 'text')
 
         data = {
             'role': role,
             'content': content
         }
-        self.messages.append(
-            data
-        )
+        self.messages.append(data)
 
     def hear(self, session: Session) -> str:
         while True:
@@ -137,7 +125,6 @@ class LLM:
             temperature=0.3
         ).choices[0].message.content
 
-    @dispatch
     def chat(self, session: Session, content: str | list[dict]) -> str:
         with self.lock:
             self.say(content)
