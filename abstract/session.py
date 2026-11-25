@@ -172,7 +172,7 @@ class Session:
         return result
 
     @_lock_checker
-    def pipe_get_by_type(self, message: MESSAGE, needed_type: type[MESSAGE_PART], num: int = 1) -> list[MESSAGE_PART]:
+    def pipe_get_by_type[T: MESSAGE_PART](self, message: MESSAGE, needed_type: type[T], num: int = 1) -> list[T]:
         """
         收集指定数量的特定类型消息部件，不足时阻塞等待用户继续输入.
 

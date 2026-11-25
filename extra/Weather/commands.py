@@ -1,5 +1,5 @@
 from abstract.command import COMMAND_GROUP, cost, group_only, ask_for_wait
-from abstract.message import MESSAGE, ImagePart
+from abstract.message import ImagePart, GroupMessage
 from abstract.session import Session
 from abstract.bases.exceptions import CommandCancel
 
@@ -11,7 +11,7 @@ from .exceptions import CityNotFound
 @cost(2)
 @group_only
 @ask_for_wait
-def weather(message: MESSAGE, session: Session, args):
+def weather(message: GroupMessage, session: Session, args):
     match args:
         case []:
             city_name = ''

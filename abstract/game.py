@@ -142,7 +142,10 @@ class BaseGame(ABC):
             raise GameOver()
 
         for member in self.members:
-            member.win_game(self.NAME) if member == self.winner else member.lose_game(self.NAME)
+            if member == self.winner:
+                member.win_game(self.NAME)
+            else:
+                member.lose_game(self.NAME)
         raise GameOver()
 
 
@@ -173,7 +176,7 @@ class GameManager(dict):
         LOG.INF(f'New game {game_cls.NAME} created by user {owner}.')
         return game
 
-    def get_game(self, owner: User, game_cls: Optional[type[BaseGame]] = None) -> BaseGame:
+    def get_game(self, owner: User, game_cls: type[BaseGame]) -> BaseGame:
         if game := self.has_member(owner):
             return game
         return self._new_game(owner, game_cls)
