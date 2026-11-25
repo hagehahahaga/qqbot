@@ -528,8 +528,6 @@ class OneBotServer:
         if isinstance(config, Config.FrameServerConfigHybrid):
             return OneBotHttpServer(url=f'http://{config.host}:{config.server_port}', token=config.token)
 
-        raise ValueError(f'Unsupported config type {type(config)}')
-
 
 LOG.INF('Loading Frame Server API...')
 ONEBOT_SERVER = OneBotServer(CONFIG.frame_server_config)
