@@ -576,9 +576,9 @@ def forge_chat(message: MESSAGE, session: Session):
                 ...
             case [TextPart(text='complete')]:
                 break
-            case [TextPart(text=target)]:
+            case [TextPart(text=qq_id)]:
                 try:
-                    target = User(int(target))
+                    target = User(int(qq_id))
                 except ValueError:
                     message.reply_text('不是一个qq号.')
                     continue
