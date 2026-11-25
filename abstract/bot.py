@@ -182,9 +182,9 @@ class Bot:
                             return
                     command(message, session, part_args)
 
-                case {'needed_type': needed_type}:
+                case {'needed_type': needed_type, **kwargs}:
                     try:
-                        input_parts = session.pipe_get_by_type(message, needed_type, command.type.get('needed_num', 1))
+                        input_parts = session.pipe_get_by_type(message, needed_type, kwargs.get('needed_num', 1))
                     except CommandCancel as e:
                         message.reply_text(e.__str__())
                         return

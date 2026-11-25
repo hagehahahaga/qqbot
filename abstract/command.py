@@ -1,5 +1,5 @@
 from abstract.bases.importer import inspect, functools
-from typing import Literal
+from typing import Literal, Iterable, TypedDict, NotRequired
 
 import abstract
 from abstract.message import *
@@ -10,12 +10,17 @@ from abstract.message import MESSAGE_PART
 from abstract.session import InputTimeout
 
 
+class CommandType(TypedDict):
+    needed_type: type[MESSAGE_PART]
+    needed_num: NotRequired[int]
+
+
 class Command:
     def __init__(
             self,
             func,
             command_names: Iterable,
-            type: int | dict[str, MESSAGE_PART | int] = 0,
+            type: int | CommandType = 0,
             info=''
     ):
         def decorated(*args, **kwargs):
@@ -70,7 +75,7 @@ class CommandGroup(set):
             raise TypeError('CommandGroup only supports adding Command')
         super().add(command)
 
-    def match(self: set[Command], command_name: str, need_prefix=True) -> Optional[Command | str]:
+    def match(self, command_name: str, need_prefix=True) -> Optional[Command | str]:
         """
         匹配命令名与命令组中的命令
         
@@ -95,7 +100,7 @@ class CommandGroup(set):
             return None
         return command_name  # 不存在对应指令
 
-    def register_command(self, command_name: str | Iterable, type: int | dict[str, MESSAGE_PART | int] = 0, info=''):
+    def register_command(self, command_name: str | Iterable, type: int | CommandType = 0, info=''):
         """
         Register commands that runs them handling messages
 
