@@ -1,17 +1,18 @@
 from abstract.apis.receiver import MESSAGE_RECEIVER
 from abstract.bases.exceptions import CommandCancel, SessionTransfer
-from abstract.bases.importer import operator, psutil, platform, json
-from typing import Callable
+from abstract.bases.importer import operator, psutil, platform, json, pathlib
+from typing import Callable, Optional
 
 import abstract
 from abstract.command import COMMAND_GROUP, Command
 from abstract.game import GAME_MANAGER
-from abstract.message import *
+from abstract.message import MESSAGE, Message, TextPart, GroupMessage, AtPart, PrivateMessage, TextImagePart, BOT_USER
 from abstract.service import Service
 from abstract.session import SESSION_MANAGER, Session
 from abstract.target import User, Group
 from abstract.apis.frame_server import ONEBOT_SERVER
 from abstract.bases.log import LOG
+from abstract.bases.config import CONFIG
 
 
 class Bot:
@@ -225,7 +226,8 @@ class Bot:
                     case 'poke':
                         if data['target_id'] not in CONFIG.bot_config.available_ids:
                             return
-                        if group_id := data.get('group_id'):
+                        group_id: Optional[int] = data.get('group_id')
+                        if group_id:
                             self.frame_server.send_poke(data['user_id'], group_id)
                         else:
                             self.frame_server.send_poke(data['user_id'])
@@ -296,7 +298,8 @@ def game_menu(message: MESSAGE, session: Session):
     text_args = message.get_parts_by_type(TextPart)[0].to_args()[1:]
     match text_args:
         case []:
-            return abstract.bot.help(message, session, ['game'])
+            abstract.bot.help(message, session, ['game'])
+            return
         case ['list']:
             message.reply_text(
                 '\n可用游戏列表:\n' +
