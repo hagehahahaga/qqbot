@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, model_validator, Field, FilePath
 from pydantic import AnyHttpUrl, AnyWebsocketUrl, HttpUrl
 from pydantic.networks import IPv4Address
 from typing import Optional, Literal, Annotated, TypeAlias
+import pydantic_string_url
 
 from .importer import json, pathlib
 
@@ -101,7 +102,7 @@ class Config(BaseConfig):
     commands_configs: CommandsConfig = Field(default_factory=CommandsConfig)
     log_level: Literal['DEB', 'INF', 'WAR', 'ERR'] = 'INF'
     zh_font_path: FilePath = Field(default=pathlib.Path('C:/Windows/Fonts/msyh.ttc'), strict=False)
-    proxies: Optional[dict[str, HttpUrl]] = None
+    proxies: Optional[dict[str, pydantic_string_url.HttpUrl]] = None
 
 
 FrameServerConfig: TypeAlias = Annotated[
