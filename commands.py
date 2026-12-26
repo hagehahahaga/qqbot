@@ -125,8 +125,9 @@ def random_pic(message: MESSAGE, session: Session, args):
             )
         except IndexError:
             raise CommandCancel('无结果, 可能是你的xp太邪门了.')
-        except (PIL.UnidentifiedImageError, requests.ConnectionError):
+        except (PIL.UnidentifiedImageError, requests.ConnectionError) as e:
             message.reply_text('图片获取失败, 重试中...')
+            LOG.WAR(e)
             worker()
             return
         image.putpixel((0, 0), image.getpixel((0, 1)))
