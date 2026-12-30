@@ -117,6 +117,7 @@ class CommandGroup(set):
         """
         def decorator(func):
             self.add(Command(func, command_name, type, info))
+            LOG.INF(f'Command {command_name} registered.')
 
             return func
 
