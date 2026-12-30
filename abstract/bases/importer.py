@@ -44,6 +44,7 @@ import coredumpy
 import uuid
 def local_time() -> datetime.datetime:
     return datetime.datetime.now().astimezone()
+
 SENTINEL = object()
 def today_7am():
     time = local_time()
