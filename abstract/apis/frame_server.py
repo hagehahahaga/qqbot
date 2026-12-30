@@ -426,13 +426,15 @@ class OneBotWebsocketServer(BaseOneBotServer, WSManager):
         )['data'].get('messages', [])
 
     def get_record(self, file_id: str) -> bytes:
-        return self.send(
-            'get_record',
-            {
-                'file_id': file_id,
-                'out_format': 'wav'
-            }
-        )['data']['base64']
+        return base64.urlsafe_b64decode(
+            self.send(
+                'get_record',
+                {
+                    'file_id': file_id,
+                    'out_format': 'wav'
+                }
+            )['data']['base64']
+        )
 
     @dispatch
     def send_poke(self, user_id: int, group_id: int) -> None:
