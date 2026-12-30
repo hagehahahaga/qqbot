@@ -1,10 +1,37 @@
-from typing import overload
+from typing import overload, TypedDict, Literal
 
 from abstract.apis.ws_manager import WSManager
 from abstract.bases.importer import abc, requests, dispatch, base64, time, threading
 from abstract.bases.exceptions import *
 from abstract.bases.config import CONFIG, Config, FrameServerConfig
 from abstract.bases.log import LOG
+
+
+class GroupInfo(TypedDict):
+    group_id: int
+    group_name: str
+    member_count: int
+    max_member_count: int
+
+
+class UserInfo(TypedDict):
+    user_id: int
+    nickname: str
+    sex: Literal['male', 'female', 'unknown']
+    age: int
+    remark: str
+
+class GroupMemberInfo(UserInfo):
+    card: str
+    area: str
+    join_time: int
+    last_sent_time: int
+    level: str
+    role: Literal['owner', 'admin', 'member']
+    unfriendly: bool
+    title: str
+    title_expire_time: int
+    card_changeable: bool
 
 
 class BaseOneBotServer(abc.ABC):
@@ -49,7 +76,7 @@ class BaseOneBotServer(abc.ABC):
     """
 
     @abc.abstractmethod
-    def get_stranger_info(self, id: int) -> dict: ...
+    def get_stranger_info(self, id: int) -> UserInfo: ...
     """
     获取陌生人信息
     
@@ -57,11 +84,10 @@ class BaseOneBotServer(abc.ABC):
     :type id: int
     
     :return: 用户信息
-    :rtype: dict
     """
 
     @abc.abstractmethod
-    def get_friend_list(self) -> list: ...
+    def get_friend_list(self) -> list[UserInfo]: ...
     """
     获取好友列表
     
@@ -96,12 +122,11 @@ class BaseOneBotServer(abc.ABC):
     """
 
     @abc.abstractmethod
-    def get_group_list(self) -> list: ...
+    def get_group_list(self) -> list[GroupInfo]: ...
     """
     获取群列表
     
     :return: 群列表
-    :rtype: list
     """
 
     @abc.abstractmethod
@@ -173,7 +198,7 @@ class BaseOneBotServer(abc.ABC):
     """
 
     @abc.abstractmethod
-    def get_group_member_list(self, group_id: int) -> list[dict]:
+    def get_group_member_list(self, group_id: int) -> list[GroupMemberInfo]:
         """
         获取群人员列表
 
@@ -184,15 +209,13 @@ class BaseOneBotServer(abc.ABC):
         """
 
     @abc.abstractmethod
-    def get_group_info(self, group_id: int) -> dict:
+    def get_group_info(self, group_id: int) -> GroupInfo:
         """
         获取群信息
 
         :param group_id: 群ID
-        :type group_id: int
 
         :return: 群信息（包含 group_id/group_name/member_count 等字段的 data dict）
-        :rtype: dict
         """
         ...
 
@@ -300,7 +323,7 @@ class OneBotHttpServer(BaseOneBotServer):
             }
         ).json()['data']
 
-    def get_group_info(self, group_id: int) -> dict:
+    def get_group_info(self, group_id: int) -> GroupInfo:
         return requests.get(
             headers=self._headers,
             url=self._url + '/get_group_info',
@@ -329,13 +352,13 @@ class OneBotHttpServer(BaseOneBotServer):
             }
         ).json()['data']
 
-    def get_friend_list(self) -> list:
+    def get_friend_list(self) -> list[UserInfo]:
         return requests.get(
             headers=self._headers,
             url=self._url + '/get_friend_list'
         ).json()['data']
 
-    def get_group_list(self) -> list:
+    def get_group_list(self) -> list[GroupInfo]:
         return requests.get(
             headers=self._headers,
             url=self._url + '/get_group_list'
@@ -371,7 +394,7 @@ class OneBotHttpServer(BaseOneBotServer):
             }
         ).json()['data'].get('messages', [])
 
-    def get_group_member_list(self, group_id: int) -> list[dict]:
+    def get_group_member_list(self, group_id: int) -> list[GroupMemberInfo]:
         return requests.get(
             headers=self._headers,
             url=self._url + '/get_group_member_list',
@@ -430,7 +453,7 @@ class OneBotWebsocketServer(BaseOneBotServer, WSManager):
             }
         )
 
-    def get_group_list(self) -> list:
+    def get_group_list(self) -> list[GroupInfo]:
         return self.send('get_group_list')['data']
 
     def set_group_add_request(self, flag: str, approve: bool = True):
@@ -451,10 +474,10 @@ class OneBotWebsocketServer(BaseOneBotServer, WSManager):
                 }
         )['data']
 
-    def get_friend_list(self) -> list:
+    def get_friend_list(self) -> list[UserInfo]:
         return self.send('get_friend_list')['data']
     
-    def get_stranger_info(self, id: int) -> dict:
+    def get_stranger_info(self, id: int) -> UserInfo:
         return self.send(
             'get_stranger_info',
             {
@@ -500,7 +523,7 @@ class OneBotWebsocketServer(BaseOneBotServer, WSManager):
             }
         )['data']
 
-    def get_group_member_list(self, group_id: int) -> list[dict]:
+    def get_group_member_list(self, group_id: int) -> list[GroupMemberInfo]:
         return self.send(
             'get_group_member_list',
             {
@@ -508,7 +531,7 @@ class OneBotWebsocketServer(BaseOneBotServer, WSManager):
             }
         )['data']
 
-    def get_group_info(self, group_id: int) -> dict:
+    def get_group_info(self, group_id: int) -> GroupInfo:
         return self.send(
             'get_group_info',
             {
