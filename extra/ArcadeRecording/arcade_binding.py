@@ -75,6 +75,7 @@ class ArcadeBinding:
         assert len(set(value)) == len(value), '有重复命名.'
         deltas = set(value) - set(self.names)
         for delta in deltas:
+            assert len(delta) < 11, '绑定名长度应小于11.'
             if isinstance(self.target, Group):
                 assert delta not in self.target.arcade_names, '有重复命名.'
             assert delta not in self.target.arcade_binding_names, '有重复命名.'

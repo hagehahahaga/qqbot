@@ -83,6 +83,7 @@ class Arcade:
         assert len(set(value)) == len(value), '有重复命名.'
         deltas = set(value) - set(self.subnames)
         for delta in deltas:
+            assert len(delta) < 11, '机厅别名长度应小于11.'
             assert delta not in self.group.arcade_names, '有重复命名.'
             assert delta not in self.group.arcade_binding_names, '有重复命名.'
 

@@ -1,7 +1,7 @@
 CREATE TABLE `arcades` (
   `hash` binary(32) GENERATED ALWAYS AS (unhex(sha2(concat(`name`,`group_id`),256))) STORED,
   `group_id` decimal(12,0) NOT NULL,
-  `name` tinytext NOT NULL,
+  `name` varchar(10) NOT NULL,
   `subnames` json NOT NULL DEFAULT (_utf8mb4'[]'),
   `num` tinyint unsigned DEFAULT NULL,
   `update_time` datetime DEFAULT NULL,
@@ -26,7 +26,7 @@ CREATE TABLE `arcades_bind` (
 
 CREATE TABLE `arcades_cabs` (
   `hash` binary(32) NOT NULL,
-  `name` tinytext NOT NULL,
+  `name` varchar(10) NOT NULL,
   `slot` tinyint unsigned NOT NULL DEFAULT '2',
   `tracks` tinyint unsigned NOT NULL DEFAULT '3',
   `must_pickup` tinyint(1) DEFAULT '1',

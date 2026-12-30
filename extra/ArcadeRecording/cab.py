@@ -52,6 +52,7 @@ class Cab:
         )
 
     def create(self):
+        assert len(self.name) < 11, '机台名长度应小于11.'
         assert self.name.isalnum(), '机台名不符合要求.'
         assert not self.exists, f'Cab {self.name} already exists'
         ARCADES_CABS_TABLE.add(

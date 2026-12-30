@@ -29,6 +29,8 @@ def get_arcade_num_condition(message: MESSAGE) -> bool:
     SUFFIEXES = ('几', 'j')
     for suffix in SUFFIEXES:
         if text.endswith(suffix):
+            if len(text.removesuffix(suffix)) > 10:
+                return False
             return True
     return False
 

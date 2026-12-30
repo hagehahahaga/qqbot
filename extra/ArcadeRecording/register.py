@@ -34,6 +34,7 @@ def add_arcade(self: Group, name: str):
     :raises AssertionError: name格式不符合要求，或名称重复
     """
     assert name.isalnum(), '机厅名不符合要求.'
+    assert len(name) < 11, '机厅名长度应小于11.'
     assert name not in self.arcade_names, '有重复命名.'
     assert name not in self.arcade_binding_names, '有重复命名.'
     with ARCADES_TABLE as cursor:
