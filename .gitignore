@@ -6,7 +6,7 @@
 /.langgraph_api/
 
 # 主配置
-/config.json
+**/config.json
 
 # Python
 __pycache__/
@@ -25,7 +25,6 @@ __pycache__/
 /third/PicImageSearch/
 
 # 扩展组件运行时数据
-/extra/*/config.json
 /extra/*/test/
 /extra/Lottery/data.yaml
 /extra/LaunchNotice/last_commit.tmp
