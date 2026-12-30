@@ -292,10 +292,10 @@ class OneBotHttpServer(BaseOneBotServer):
             }
         ).json()
         if data['status'] == 'failed':
-            error_message = data['message']
+            error_message = data.get('message', 'null')
             if "\"result\": 110" in error_message:
                 raise GroupNotJoined(message.target)
-            raise SendFailure(data['message'], message)
+            raise SendFailure(data.get('message', 'null'), message)
         return data['data']['message_id']
 
     def send_private_msg(self, message) -> int:
@@ -308,10 +308,10 @@ class OneBotHttpServer(BaseOneBotServer):
             }
         ).json()
         if data['status'] == 'failed':
-            error_message = data['message']
+            error_message = data.get('message', 'null')
             if "无法获取用户信息" in error_message:
                 raise PrivateChatFailed(message.target)
-            raise SendFailure(data['message'], message)
+            raise SendFailure(data.get('message', 'null'), message)
         return data['data']['message_id']
 
     def get_stranger_info(self, id: int):
@@ -496,10 +496,10 @@ class OneBotWebsocketServer(BaseOneBotServer, WSManager):
             }
         )
         if data['status'] == 'failed':
-            error_message = data['message']
+            error_message = data.get('message', 'null')
             if "无法获取用户信息" in error_message:
                 raise PrivateChatFailed(message.target)
-            raise SendFailure(data['message'], message)
+            raise SendFailure(data.get('message', 'null'), message)
         return data['data']['message_id']
     
     def send_group_msg(self, message) -> int:
@@ -511,10 +511,10 @@ class OneBotWebsocketServer(BaseOneBotServer, WSManager):
             }
         )
         if data['status'] == 'failed':
-            error_message = data['message']
+            error_message = data.get('message', 'null')
             if "\"result\": 110" in error_message:
                 raise GroupNotJoined(message.target)
-            raise SendFailure(data['message'], message)
+            raise SendFailure(data.get('message', 'null'), message)
         return data['data']['message_id']
     
     def get_msg(self, message_id: int) -> dict:
