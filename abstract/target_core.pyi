@@ -119,3 +119,6 @@ class Group(Target):
 
     @night_disturb.setter
     def night_disturb(self, value: bool): ...
+
+
+TARGET = User | Group

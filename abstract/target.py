@@ -251,3 +251,6 @@ class Group(Target):
 
 for option in ('r18', 'recall_catch', 'city', 'night_disturb'):
     Group.register_option(option)
+
+
+TARGET = User | Group
