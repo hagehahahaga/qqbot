@@ -428,20 +428,6 @@ def notice(message: MESSAGE, session: Session, args):
     notice(message, session, ['status'])
 
 
-@COMMAND_GROUP.register_command(('say', '说', '语录'), info='随机电棍语录')
-@ask_for_wait
-@cost(2)
-def say(message: MESSAGE, session: Session):
-    from abstract.bases.importer import random
-    message.reply(
-        RecordPart(
-            random.choice(
-                list(pathlib.Path('extra/say').iterdir())
-            )
-        )
-    )
-
-
 @COMMAND_GROUP.register_command(('phantom', '幻影坦克'), {'needed_type': ImagePart, 'needed_num': 2}, '幻影坦克图片生成')
 @cost(2)
 @ask_for_wait
