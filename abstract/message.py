@@ -1,3 +1,4 @@
+from datetime import datetime
 from math import ceil
 from typing import Generator, Optional, overload, Sequence
 
@@ -239,6 +240,8 @@ class BaseMessage(abc.ABC):
 
     def __init__(self, data):
         self.data = data
+        self.raw = data['raw_message']
+        self.time = datetime.fromtimestamp(data['time']).astimezone()
         self.sender = User(
             data['sender']
         )
@@ -284,8 +287,11 @@ class BaseMessage(abc.ABC):
                 case final:
                     raise ValueError(f'Uncased message type {final}!')
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f'<{self.__class__.__name__} {self.sender} -> {self.target}: {self.get_json()}> at {hex(id(self))}'
+
+    def __str__(self) -> str:
+        return f'{self.time} {self.__class__.__name__} {self.sender} -> {self.target}: {self.raw}'
 
     def get_json(self):
         return list(
