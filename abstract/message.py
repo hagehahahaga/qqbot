@@ -17,13 +17,16 @@ class BasePart(abc.ABC):
 
 class RecordPart(BasePart):
     NAME = '语音消息'
-    @dispatch
+    @overload
     def __init__(self, file: pathlib.Path):
         self.record = file.read_bytes()
 
-    @dispatch
+    @overload
     def __init__(self, record: bytes):
         self.record = record
+
+    @dispatch
+    def __init__(self, *args, **kwargs): ...
 
     def get_json(self):
         return {
