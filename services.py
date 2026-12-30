@@ -1,8 +1,8 @@
 from abstract.bases.importer import time, datetime
 
-from abstract.apis.table import *
-from abstract.bases.exceptions import *
-from abstract.message import *
+from abstract.apis.table import NOTICE_SCHEDULE_TABLE
+from abstract.bases.exceptions import GroupNotJoined
+from abstract.message import GroupMessage, PrivateMessage
 from abstract.bot import BOT
 from abstract.target import Group, User
 
