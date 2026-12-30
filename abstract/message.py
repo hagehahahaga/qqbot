@@ -349,7 +349,7 @@ class PrivateMessage(BaseMessage):
     @overload
     def __init__(self, data: dict):
         super().__init__(data)
-        self.target = BOT_USER
+        self.target = User(data.get('target_id', BOT_USER.id))
 
     @overload
     def __init__(self, text: str | None, target: User):
